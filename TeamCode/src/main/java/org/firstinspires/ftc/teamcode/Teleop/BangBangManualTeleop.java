@@ -8,12 +8,14 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Servo;
 
+import org.firstinspires.ftc.teamcode.Services.LoggingService;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 @TeleOp(name = "BangBangManualTeleop", group = "teleop")
 public class BangBangManualTeleop extends LinearOpMode {
 
     private Follower follower;
+    private final LoggingService logger = LoggingService.getInstance();
     private DcMotorEx launchMotor;
     private DcMotorEx turretMotor;
     private DcMotorEx transferMotor;
@@ -21,7 +23,6 @@ public class BangBangManualTeleop extends LinearOpMode {
     private Servo gateServo;
     private CRServo contServo;
 
-    // Bang-Bang Control Parameters
     public static double HIGH_POWER = 1;
     public static double LOW_POWER = 0.6;
     public static double HYSTERESIS_TPS = 15.0;
@@ -73,6 +74,8 @@ public class BangBangManualTeleop extends LinearOpMode {
 
         if (isStopRequested()) return;
 
+        logger.init(this, follower::pose, () -> launchMotor != null ? launchMotor.getVelocity() : Double.NaN);
+
         while (opModeIsActive()) {
             follower.update();
 
@@ -86,11 +89,13 @@ public class BangBangManualTeleop extends LinearOpMode {
             shooterLogic();
             settingPowers();
             postData();
+            logger.record();
 
             updateButtonStates();
         }
 
         if (launchMotor != null) launchMotor.setPower(0);
+        logger.stop();
     }
 
     private void updateButtonStates() {

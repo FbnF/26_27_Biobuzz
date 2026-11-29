@@ -15,6 +15,7 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.Services.LoggingService;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 @Config
@@ -22,6 +23,7 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 public class PIDFManualTeleop extends LinearOpMode {
 
     private Follower follower;
+    private final LoggingService logger = LoggingService.getInstance();
 
     private DcMotorEx launchMotor;
     private DcMotorEx turretMotor;
@@ -94,6 +96,8 @@ public class PIDFManualTeleop extends LinearOpMode {
 
         if (isStopRequested()) return;
 
+        logger.init(this, follower::pose, () -> launchMotor != null ? launchMotor.getVelocity() : Double.NaN);
+
         try {
             while (opModeIsActive()) {
                 follower.update();
@@ -108,10 +112,12 @@ public class PIDFManualTeleop extends LinearOpMode {
                 shooterLogic();
                 settingPowers();
                 postData(dashTelemetry);
+                logger.record();
 
                 updateButtonStates();
             }
         } finally {
+            logger.stop();
             if (launchMotor != null) {
                 launchMotor.setVelocity(0.0);
                 launchMotor.setPower(0.0);

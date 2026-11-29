@@ -8,12 +8,14 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 
+import org.firstinspires.ftc.teamcode.Services.LoggingService;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 @TeleOp(name = "ManualTeleop", group = "teleop")
 public class ManualTeleop extends LinearOpMode {
 
     private Follower follower;
+    private final LoggingService logger = LoggingService.getInstance();
     private DcMotorEx launchMotor;
     private DcMotorEx turretMotor;
     private DcMotorEx transferMotor;
@@ -45,7 +47,6 @@ public class ManualTeleop extends LinearOpMode {
 
         follower = Constants.create(hardwareMap);
 
-        // Initialized all hardware components
         launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
         turretMotor = hardwareMap.get(DcMotorEx.class, "turretMotor");
         transferMotor = hardwareMap.get(DcMotorEx.class, "transferMotor");
@@ -53,7 +54,6 @@ public class ManualTeleop extends LinearOpMode {
         gateServo = hardwareMap.get(Servo.class, "gateServo");
         contServo = hardwareMap.get(CRServo.class, "contServo");
 
-        // Set reverse directions if necessary
         contServo.setDirection(CRServo.Direction.REVERSE);
 
         curTransferTps = baseTransferTps;
@@ -65,10 +65,11 @@ public class ManualTeleop extends LinearOpMode {
 
         if (isStopRequested()) return;
 
+        logger.init(this, follower::pose, () -> launchMotor != null ? launchMotor.getVelocity() : Double.NaN);
+
         while (opModeIsActive()) {
             follower.update();
 
-            // Drive inputs
             double axial = -gamepad1.right_stick_y;
             double lateral = -gamepad1.left_stick_x;
             double turn = -gamepad1.right_stick_x;
@@ -79,10 +80,11 @@ public class ManualTeleop extends LinearOpMode {
             shooterLogic();
             settingPowers();
             postData();
+            logger.record();
 
-            // Update button states at the end of the loop iteration
             updateButtonStates();
         }
+        logger.stop();
     }
 
     private void updateButtonStates() {
@@ -98,7 +100,6 @@ public class ManualTeleop extends LinearOpMode {
     }
 
     private void intakeLogic() {
-        // Detect single presses using rising-edge logic
         boolean rightTriggerPressed = (gamepad2.right_trigger > 0.5) && !lastRightTrigger2;
         boolean leftTriggerPressed = (gamepad2.left_trigger > 0.5) && !lastLeftTrigger2;
         boolean leftBumperPressed = gamepad2.left_bumper && !lastLeftBumper2;
