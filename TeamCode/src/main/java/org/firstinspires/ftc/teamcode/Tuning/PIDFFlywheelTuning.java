@@ -6,7 +6,7 @@ package org.firstinspires.ftc.teamcode.Tuning;
 
   HOW TO USE THIS TUNER ON YOUR DRIVER STATION:
   1. Mapped to "launchMotor" (DcMotorEx) in REVERSE direction.
-  2. Target velocities set to highVelocity = 3200.0 TPS and lowVelocity = 2700.0 TPS.
+  2. Target velocities set to HIGH_VELOCITY = 2600.0 TPS and LOW_VELOCITY = 2200.0 TPS (capped at 2800 TPS).
   3. Start OpMode with P = 0, I = 0, F = 0.
   4. TUNE F (FEEDFORWARD) FIRST:
      - F is baseline power prediction to hold target speed.
@@ -14,7 +14,7 @@ package org.firstinspires.ftc.teamcode.Tuning;
      - Adjust F until Actual Velocity matches highVelocity.
   5. TUNE P (PROPORTIONAL) SECOND:
      - P controls recovery speed when RPM drops after firing a ball.
-     - Press 'Y' to toggle between highVelocity (3200) and lowVelocity (2700).
+     - Press 'Y' to toggle between HIGH_VELOCITY (2600) and LOW_VELOCITY (2200).
      - Press D-Pad Up/Down to increase/decrease P until actual velocity recovers instantly.
   6. TUNE I (INTEGRAL) OPTIONAL:
      - Press Right/Left Bumper to adjust I if steady-state error remains near target speed.
@@ -22,7 +22,7 @@ package org.firstinspires.ftc.teamcode.Tuning;
      - Record tuned P, I, F numbers and apply them to PIDFManualTeleop.
 
   Controls (Gamepad 1):
-  Y Button              - Toggle between highVelocity (3200) and lowVelocity (2700)
+  Y Button              - Toggle between HIGH_VELOCITY (2600) and LOW_VELOCITY (2200)
   B Button              - Cycle step size (10.0, 1.0, 0.1, 0.01, 0.001)
   D-Pad Left / Right    - Decrease / Increase Feedforward (F)
   D-Pad Up / Down       - Increase / Decrease Proportional (P)
@@ -48,8 +48,9 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 @TeleOp(name = "PIDFFlywheelTuning", group = "Tuning")
 public class PIDFFlywheelTuning extends LinearOpMode {
 
-    public static double HIGH_VELOCITY = 3200.0;
-    public static double LOW_VELOCITY = 2700.0;
+    public static double HIGH_VELOCITY = 2200.0;
+    public static double LOW_VELOCITY = 1800.0;
+    public static double MAX_TPS_CAP = 2800.0;
 
     public static double P = 0.0;
     public static double I = 0.0;
@@ -160,7 +161,9 @@ public class PIDFFlywheelTuning extends LinearOpMode {
                 }
                 prevLB = gamepad1.left_bumper;
 
-                double activeTarget = isMotorOn ? curTargetVelocity : 0.0;
+                // Enforce safety cap at 2800 TPS
+                double clampedTarget = Math.min(curTargetVelocity, MAX_TPS_CAP);
+                double activeTarget = isMotorOn ? clampedTarget : 0.0;
                 double actualVelocity = (launchMotor != null) ? launchMotor.getVelocity() : 0.0;
                 double motorPower = (launchMotor != null) ? launchMotor.getPower() : 0.0;
                 double error = activeTarget - actualVelocity;
@@ -188,6 +191,9 @@ public class PIDFFlywheelTuning extends LinearOpMode {
                 dashTelemetry.addData("Target Velocity", "%.0f tps", activeTarget);
                 dashTelemetry.addData("Actual Velocity", "%.0f tps", actualVelocity);
                 dashTelemetry.addData("Velocity Error", "%.0f tps", error);
+                if (curTargetVelocity >= MAX_TPS_CAP) {
+                    dashTelemetry.addData("TPS Warning", "OVER TPS LIMIT (CLAMPED TO 2800)");
+                }
                 dashTelemetry.addData("Tuned P (dpad up/down)", "%.5f", P);
                 dashTelemetry.addData("Tuned I (rb/lb)", "%.5f", I);
                 dashTelemetry.addData("Tuned F (dpad right/left)", "%.5f", F);

@@ -24,14 +24,14 @@ public class BangBangManualTeleop extends LinearOpMode {
     private CRServo contServo;
 
     public static double HIGH_POWER = 1;
-    public static double LOW_POWER = 0.6;
+    public static double LOW_POWER = 0.7;
     public static double HYSTERESIS_TPS = 15.0;
     public static double TPS_TOL = 25;
 
     private boolean shooting = false;
     private double gatePos = 0.5;
     private double intakeTPS = 0;
-    private double shooterTPS = 1500;
+    private double shooterTPS = 4800;
     private double curTransferTps;
     private double turretPower;
     private double baseTransferTps = 700;
@@ -66,7 +66,7 @@ public class BangBangManualTeleop extends LinearOpMode {
 
         if (launchMotor != null) {
             launchMotor.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.BRAKE);
-            launchMotor.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
+            launchMotor.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
             launchMotor.setPower(0);
         }
 
@@ -83,6 +83,27 @@ public class BangBangManualTeleop extends LinearOpMode {
             double lateral = -gamepad1.left_stick_x;
             double turn = -gamepad1.right_stick_x;
             follower.manual(axial, lateral, turn);
+
+            if (gamepad1.a){
+                launchMotor.setPower(0.5);
+            }
+            if(gamepad1.dpad_up){
+                if (launchMotor.getPower() + 0.1 > 1){
+                    launchMotor.setPower(1);
+                }
+                else{
+                    launchMotor.setPower(launchMotor.getPower()+0.1);
+                }
+            }
+            if(gamepad1.dpad_down){
+                if (launchMotor.getPower() - 0.1 < 0){
+                    launchMotor.setPower(0);
+                }
+                else{
+                    launchMotor.setPower(launchMotor.getPower()-0.1);
+                }
+            }
+            telemetry.addData("shooterMotorPower: ", launchMotor.getPower());
 
             intakeLogic();
             tpsAdjustments();
@@ -180,7 +201,7 @@ public class BangBangManualTeleop extends LinearOpMode {
                     motorPower = launchMotor.getPower();
                 }
 
-                launchMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+                launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
                 launchMotor.setPower(motorPower);
             } else {
                 launchMotor.setPower(0);

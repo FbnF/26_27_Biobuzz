@@ -33,18 +33,19 @@ public class PIDFManualTeleop extends LinearOpMode {
     private CRServo contServo;
 
     // Tuned PIDF Coefficients (enter final numbers from PIDFFlywheelTuning here)
-    public static double TUNED_P = 500.0;
-    public static double TUNED_I = 0.0;
+    public static double TUNED_P = 430.0;
+    public static double TUNED_I = 1.0;
     public static double TUNED_D = 0.0;
-    public static double TUNED_F = 4.0;
+    public static double TUNED_F = 24.41;
 
     public static double TPS_TOL = 25.0;
     public static double TPS_STEP = 25.0; // 25 TPS per D-Pad Up/Down press
+    public static double MAX_TPS_CAP = 2800.0; // Absolute safety cap
 
     private boolean shooting = false;
     private double gatePos = 0.11;
     private double intakeTPS = 0.0;
-    private double shooterTPS = 3200.0;
+    private double shooterTPS = 2200.0;
     private double curTransferTps = 700.0;
     private double turretPower = 0.0;
 
@@ -67,8 +68,7 @@ public class PIDFManualTeleop extends LinearOpMode {
         try {
             launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
             launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-            launchMotor.setDirection(DcMotorSimple.Direction.REVERSE);
-            launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+            launchMotor.setDirection(DcMotorSimple.Direction.FORWARD);            launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         } catch (Exception ignored) {
             launchMotor = null;
         }
@@ -168,7 +168,7 @@ public class PIDFManualTeleop extends LinearOpMode {
 
         if (dpadRightPressed && !shooting) curTransferTps += 15.0;
         if (dpadLeftPressed && !shooting) curTransferTps -= 15.0;
-        if (dpadUpPressed) shooterTPS += TPS_STEP; // Increments by 25 TPS
+        if (dpadUpPressed) shooterTPS = Math.min(MAX_TPS_CAP, shooterTPS + TPS_STEP);
         if (dpadDownPressed) shooterTPS = Math.max(0.0, shooterTPS - TPS_STEP);
     }
 
@@ -199,6 +199,7 @@ public class PIDFManualTeleop extends LinearOpMode {
         if (turretMotor != null) turretMotor.setPower(turretPower);
 
         if (launchMotor != null) {
+            shooterTPS = Math.min(shooterTPS, MAX_TPS_CAP);
             if (shooterTPS > 0) {
                 PIDFCoefficients pidf = new PIDFCoefficients(TUNED_P, TUNED_I, TUNED_D, TUNED_F);
                 launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
@@ -227,6 +228,9 @@ public class PIDFManualTeleop extends LinearOpMode {
         dashTelemetry.addData("Target Shooter TPS", "%.0f tps (dpad up/down +/- 25)", shooterTPS);
         dashTelemetry.addData("Current Shooter TPS", "%.0f tps", actualTPS);
         dashTelemetry.addData("Shooter Error", "%.0f tps", error);
+        if (shooterTPS >= MAX_TPS_CAP) {
+            dashTelemetry.addData("TPS Warning", "OVER TPS LIMIT (CLAMPED TO 2800)");
+        }
         dashTelemetry.addData("Shooter Power", "%.3f", launchMotor != null ? launchMotor.getPower() : 0.0);
         dashTelemetry.addData("Shooter Settled", isSettled);
         dashTelemetry.addData("Is Shooting", shooting);
