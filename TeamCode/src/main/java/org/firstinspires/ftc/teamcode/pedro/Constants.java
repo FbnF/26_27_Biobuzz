@@ -17,10 +17,10 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 public class Constants {
     public static MecanumConfig drivetrainConfig = new MecanumConfig(
             c -> {
-                c.frontLeftName.set("frontLeft");
-                c.backLeftName.set("backLeft");
-                c.frontRightName.set("frontRight");
-                c.backRightName.set("backRight");
+                c.frontLeftName.set("leftFront");
+                c.backLeftName.set("leftBack");
+                c.frontRightName.set("rightFront");
+                c.backRightName.set("rightBack");
 
                 c.frontLeftDirection.set(DcMotorSimple.Direction.REVERSE);
                 c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
@@ -31,18 +31,16 @@ public class Constants {
             }
     );
 
-    // Pod offsets are placeholders: set x/y offsets from robot center after measuring.
     public static PinpointConfig localizerConfig = new PinpointConfig(
             c -> {
                 c.name.set("pinpoint");
-                c.xPodOffset.set(0.0);
-                c.yPodOffset.set(0.0);
+                c.xPodOffset.set(2.187);
+                c.yPodOffset.set(-4.572);
                 c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
                 c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
             }
     );
 
-    // Placeholder values from the Pedro Pathing example: replace with Foresight tuner output.
     public static ForesightConfig foresightConfig = new ForesightConfig(
             c -> {
                 Controller primaryTranslationalForward = Controller.proportional(0.3);

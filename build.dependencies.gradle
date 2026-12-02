@@ -18,8 +18,8 @@ dependencies {
 
     implementation 'com.pedropathing:revhub:3.0.1'
     implementation 'com.pedropathing:tuning:1.0.1'
-   // implementation 'com.bylazar:fullpanels:1.0.12'
+
     implementation 'com.pedropathing.ivy:pedro:1.1.1'
     implementation 'com.acmerobotics.dashboard:dashboard:0.6.0'
-
+    implementation 'org.openftc:easyopencv:1.5.0'
 }
