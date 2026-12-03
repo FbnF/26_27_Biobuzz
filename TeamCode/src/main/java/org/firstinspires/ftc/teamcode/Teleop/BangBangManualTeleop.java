@@ -11,6 +11,9 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.teamcode.Services.LoggingService;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
+import java.util.Timer;
+import java.util.TimerTask;
+
 @TeleOp(name = "BangBangManualTeleop", group = "teleop")
 public class BangBangManualTeleop extends LinearOpMode {
 
@@ -24,14 +27,21 @@ public class BangBangManualTeleop extends LinearOpMode {
     private CRServo contServo;
 
     public static double HIGH_POWER = 1;
-    public static double LOW_POWER = 0.7;
+    public static double LOW_POWER = 0.25;
     public static double HYSTERESIS_TPS = 15.0;
     public static double TPS_TOL = 25;
+
+    public static long firstTiming = 150;
+    public static long secondTiming = 300;
+    public static long thirdTiming = 450;
+
+    public static double transferMotorPower = 0.8;
+    public static double getTransferMotorOff = 0.0;
 
     private boolean shooting = false;
     private double gatePos = 0.5;
     private double intakeTPS = 0;
-    private double shooterTPS = 4800;
+    private double shooterTPS = 1100;
     private double curTransferTps;
     private double turretPower;
     private double baseTransferTps = 700;
@@ -66,7 +76,7 @@ public class BangBangManualTeleop extends LinearOpMode {
 
         if (launchMotor != null) {
             launchMotor.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.BRAKE);
-            launchMotor.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
+            launchMotor.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
             launchMotor.setPower(0);
         }
 
@@ -107,7 +117,7 @@ public class BangBangManualTeleop extends LinearOpMode {
 
             intakeLogic();
             tpsAdjustments();
-            shooterLogic();
+            shooterLogic(firstTiming, secondTiming, thirdTiming);
             settingPowers();
             postData();
             logger.record();
@@ -122,13 +132,13 @@ public class BangBangManualTeleop extends LinearOpMode {
     private void updateButtonStates() {
         lastRightTrigger2 = gamepad2.right_trigger > 0.5;
         lastLeftTrigger2 = gamepad2.left_trigger > 0.5;
-        lastLeftBumper2 = gamepad2.left_bumper;
-        lastDpadRight2 = gamepad2.dpad_right;
-        lastDpadLeft2 = gamepad2.dpad_left;
-        lastDpadUp2 = gamepad2.dpad_up;
-        lastDpadDown2 = gamepad2.dpad_down;
-        lastY2 = gamepad2.y;
-        lastX2 = gamepad2.x;
+        lastLeftBumper2 = gamepad2.leftBumperWasPressed();
+        lastDpadRight2 = gamepad2.dpadRightWasPressed();
+        lastDpadLeft2 = gamepad2.dpadLeftWasPressed();
+        lastDpadUp2 = gamepad2.dpadUpWasPressed();
+        lastDpadDown2 = gamepad2.dpadDownWasPressed();
+        lastY2 = gamepad2.yWasPressed();
+        lastX2 = gamepad2.xWasPressed();
     }
 
     private void intakeLogic() {
@@ -158,19 +168,44 @@ public class BangBangManualTeleop extends LinearOpMode {
 
         if (dpadRightPressed && !shooting) curTransferTps += 15;
         if (dpadLeftPressed && !shooting) curTransferTps -= 15;
-        if (dpadUpPressed) shooterTPS += 10;
-        if (dpadDownPressed) shooterTPS -= 10;
+        if (dpadUpPressed) shooterTPS += 25;
+        if (dpadDownPressed) shooterTPS -= 25;
     }
 
-    private void shooterLogic() {
+    private void shooterLogic(long fst, long snd, long trd) {
         boolean yPressed = gamepad2.y && !lastY2;
         boolean xPressed = gamepad2.x && !lastX2;
 
         if (yPressed) {
+            Timer timer = new Timer();
+            Timer timer2 = new Timer();
+            Timer timer3 = new Timer();
+
             shooting = true;
             transferMotor.setPower(0.75);
             intakeTPS = 0.9;
             gatePos = 0.35;
+            timer.schedule(new TimerTask() {
+                @Override
+                public void run() {
+                    transferMotor.setPower(getTransferMotorOff);
+                    timer.cancel(); // Stop the timer
+                }
+            }, fst);
+            timer2.schedule(new TimerTask() {
+                @Override
+                public void run() {
+                    transferMotor.setPower(transferMotorPower);
+                    timer.cancel(); // Stop the timer
+                }
+            }, snd);
+            timer3.schedule(new TimerTask() {
+                @Override
+                public void run() {
+                    transferMotor.setPower(getTransferMotorOff);
+                    timer.cancel(); // Stop the timer
+                }
+            }, trd);
             contServo.setPower(1.0);
         }
         if (xPressed) {
@@ -201,7 +236,7 @@ public class BangBangManualTeleop extends LinearOpMode {
                     motorPower = launchMotor.getPower();
                 }
 
-                launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+                launchMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
                 launchMotor.setPower(motorPower);
             } else {
                 launchMotor.setPower(0);
