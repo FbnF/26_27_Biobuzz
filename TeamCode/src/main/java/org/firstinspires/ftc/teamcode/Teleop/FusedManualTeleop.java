@@ -218,7 +218,7 @@ public class FusedManualTeleop extends LinearOpMode {
             timer.schedule(new TimerTask() {
                 @Override
                 public void run() {
-                 //   gatePos = gatePosefst;
+                    //   gatePos = gatePosefst;
                     transferMotor.setPower(transferMotorfst);
                     intakeMotor.setPower(0.0);
                     timer.cancel(); // Stop the timer
@@ -227,7 +227,7 @@ public class FusedManualTeleop extends LinearOpMode {
             timer2.schedule(new TimerTask() {
                 @Override
                 public void run() {
-                  //  gatePos = getGatePosesnd;
+                    //  gatePos = getGatePosesnd;
                     transferMotor.setPower(getTransferMotor2nd);
                     timer.cancel(); // Stop the timer
                 }
@@ -235,7 +235,7 @@ public class FusedManualTeleop extends LinearOpMode {
             timer3.schedule(new TimerTask() {
                 @Override
                 public void run() {
-                 //   gatePos = gatePostrd;
+                    //   gatePos = gatePostrd;
                     transferMotor.setPower(getTransferMotortrd);
                     intakeMotor.setPower(0.0);
                     timer.cancel(); // Stop the timer
