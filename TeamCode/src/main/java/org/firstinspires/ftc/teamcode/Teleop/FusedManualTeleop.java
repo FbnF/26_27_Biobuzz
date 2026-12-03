@@ -30,7 +30,7 @@ public class FusedManualTeleop extends LinearOpMode {
 
     private DcMotorEx launchMotor;
     private DcMotorEx turretMotor;
-    private DcMotorEx launchMotor1;
+    //private DcMotorEx launchMotor1;
     private DcMotorEx transferMotor;
     private DcMotorEx intakeMotor;
     private Servo gateServo;
@@ -93,7 +93,7 @@ public class FusedManualTeleop extends LinearOpMode {
         } catch (Exception ignored) {
             launchMotor = null;
         }
-
+/*
         try {
             launchMotor1 = hardwareMap.get(DcMotorEx.class, "launchMotor1");
             launchMotor1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
@@ -101,6 +101,8 @@ public class FusedManualTeleop extends LinearOpMode {
         } catch (Exception ignored) {
             launchMotor1 = null;
         }
+
+ */
 
         try { turretMotor = hardwareMap.get(DcMotorEx.class, "turretMotor"); } catch (Exception ignored) {}
         try { transferMotor = hardwareMap.get(DcMotorEx.class, "transferMotor"); } catch (Exception ignored) {}
@@ -264,20 +266,20 @@ public class FusedManualTeleop extends LinearOpMode {
                 PIDFCoefficients pidf = new PIDFCoefficients(TUNED_P, TUNED_I, TUNED_D, TUNED_F);
                 launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
                 launchMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidf);
-                launchMotor1.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidf);
-                launchMotor1.setVelocity(shooterTPS);
+                //launchMotor1.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidf);
+               // launchMotor1.setVelocity(shooterTPS);
                 launchMotor.setVelocity(shooterTPS);
             } else {
                 launchMotor.setVelocity(0.0);
                 launchMotor.setPower(0.0);
-                launchMotor1.setPower(0.0);
+                //launchMotor1.setPower(0.0);
             }
             if(shooterTPS < shooterTPS - TPS_ToL_BANG){
                 launchMotor.setPower(0.9);
-                launchMotor1.setPower(0.9);
+                //launchMotor1.setPower(0.9);
             } else if (shooterTPS > shooterTPS + TPS_ToL_BANG) {
                 launchMotor.setPower(0.0);
-                launchMotor1.setPower(0.0);
+              //  launchMotor1.setPower(0.0);
             }
         }
     }
@@ -302,7 +304,7 @@ public class FusedManualTeleop extends LinearOpMode {
             dashTelemetry.addData("TPS Warning", "OVER TPS LIMIT (CLAMPED TO 2800)");
         }
         dashTelemetry.addData("Shooter Power", "%.3f", launchMotor != null ? launchMotor.getPower() : 0.0);
-        dashTelemetry.addData("Shooter Power 1", "%.3f", launchMotor1 != null ? launchMotor1.getPower() : 0.0);
+        //dashTelemetry.addData("Shooter Power 1", "%.3f", launchMotor1 != null ? launchMotor1.getPower() : 0.0);
 
         dashTelemetry.addData("Shooter Settled", isSettled);
         dashTelemetry.addData("Is Shooting", shooting);
