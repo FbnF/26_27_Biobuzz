@@ -18,6 +18,9 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.Services.LoggingService;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
+import java.util.Timer;
+import java.util.TimerTask;
+
 @Config
 @TeleOp(name = "PIDFManualTeleop", group = "TeleOp")
 public class PIDFManualTeleop extends LinearOpMode {
@@ -42,10 +45,26 @@ public class PIDFManualTeleop extends LinearOpMode {
     public static double TPS_STEP = 25.0; // 25 TPS per D-Pad Up/Down press
     public static double MAX_TPS_CAP = 2800.0; // Absolute safety cap
 
+    public static long firstTiming = 12;
+    public static long secondTiming = 24;
+    public static long thirdTiming = 45;
+
+
+    public static double transferMotorfst = 1;
+    public static double getTransferMotor2nd = 1;
+    public static double getTransferMotortrd = 1;
+    public static double gatePosefst = 0.11;
+    public static double getGatePosesnd = 0.35;
+    public static double gatePostrd = 0.11;
+
+
+
+
+
     private boolean shooting = false;
     private double gatePos = 0.11;
     private double intakeTPS = 0.0;
-    private double shooterTPS = 2200.0;
+    public double shooterTPS = 1100;
     private double curTransferTps = 700.0;
     private double turretPower = 0.0;
 
@@ -68,7 +87,7 @@ public class PIDFManualTeleop extends LinearOpMode {
         try {
             launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
             launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-            launchMotor.setDirection(DcMotorSimple.Direction.FORWARD);            launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+            launchMotor.setDirection(DcMotorSimple.Direction.FORWARD);            launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         } catch (Exception ignored) {
             launchMotor = null;
         }
@@ -96,7 +115,7 @@ public class PIDFManualTeleop extends LinearOpMode {
 
         if (isStopRequested()) return;
 
-       // logger.init(this, follower::pose, () -> launchMotor != null ? launchMotor.getVelocity() : Double.NaN);
+        logger.init(this, follower::pose, () -> launchMotor != null ? launchMotor.getVelocity() : Double.NaN);
 
         try {
             while (opModeIsActive()) {
@@ -109,7 +128,8 @@ public class PIDFManualTeleop extends LinearOpMode {
 
                 intakeLogic();
                 tpsAdjustments();
-                shooterLogic();
+
+                shooterLogic(firstTiming, secondTiming, thirdTiming);
                 settingPowers();
                 postData(dashTelemetry);
                 logger.record();
@@ -132,13 +152,13 @@ public class PIDFManualTeleop extends LinearOpMode {
     private void updateButtonStates() {
         lastRightTrigger2 = gamepad2.right_trigger > 0.5;
         lastLeftTrigger2 = gamepad2.left_trigger > 0.5;
-        lastLeftBumper2 = gamepad2.left_bumper;
-        lastDpadRight2 = gamepad2.dpad_right;
-        lastDpadLeft2 = gamepad2.dpad_left;
-        lastDpadUp2 = gamepad2.dpad_up;
-        lastDpadDown2 = gamepad2.dpad_down;
-        lastY2 = gamepad2.y;
-        lastX2 = gamepad2.x;
+        lastLeftBumper2 = gamepad2.leftBumperWasPressed();
+        lastDpadRight2 = gamepad2.dpadRightWasPressed();
+        lastDpadLeft2 = gamepad2.dpadLeftWasPressed();
+        lastDpadUp2 = gamepad2.dpadUpWasPressed();
+        lastDpadDown2 = gamepad2.dpadDownWasPressed();
+        lastY2 = gamepad2.yWasPressed();
+        lastX2 = gamepad2.xWasPressed();
     }
 
     private void intakeLogic() {
@@ -172,15 +192,45 @@ public class PIDFManualTeleop extends LinearOpMode {
         if (dpadDownPressed) shooterTPS = Math.max(0.0, shooterTPS - TPS_STEP);
     }
 
-    private void shooterLogic() {
+    private void shooterLogic(long fst, long snd, long trd) {
         boolean yPressed = gamepad2.y && !lastY2;
         boolean xPressed = gamepad2.x && !lastX2;
 
         if (yPressed) {
+            Timer timer = new Timer();
+            Timer timer2 = new Timer();
+            Timer timer3 = new Timer();
+
             shooting = true;
-            if (transferMotor != null) transferMotor.setPower(0.75);
+            if (transferMotor != null) transferMotor.setPower(0);
             intakeTPS = 0.9;
             gatePos = 0.35;
+            timer.schedule(new TimerTask() {
+                @Override
+                public void run() {
+                    //   gatePos = gatePosefst;
+                    transferMotor.setPower(transferMotorfst);
+                    intakeMotor.setPower(0.0);
+                    timer.cancel(); // Stop the timer
+                }
+            }, fst);
+            timer2.schedule(new TimerTask() {
+                @Override
+                public void run() {
+                    //  gatePos = getGatePosesnd;
+                    transferMotor.setPower(getTransferMotor2nd);
+                    timer.cancel(); // Stop the timer
+                }
+            }, snd);
+            timer3.schedule(new TimerTask() {
+                @Override
+                public void run() {
+                    //   gatePos = gatePostrd;
+                    transferMotor.setPower(getTransferMotortrd);
+                    intakeMotor.setPower(0.0);
+                    timer.cancel(); // Stop the timer
+                }
+            }, trd);
             if (contServo != null) contServo.setPower(1.0);
         }
         if (xPressed) {
