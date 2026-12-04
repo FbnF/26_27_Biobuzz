@@ -14,6 +14,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -31,14 +32,16 @@ public final class TinyCsvLoggerFlex {
     private final BufferedWriter bw;
     private final long t0Ns = System.nanoTime();
     private final String urlHint;
+    private final String fileName;
     private final List<Probe> probes = new ArrayList<>();
     private final StringBuilder line = new StringBuilder(256);
     private final VoltageSensor vSensor;
 
-    private TinyCsvLoggerFlex(BufferedWriter bw, VoltageSensor vs, String urlHint, List<Probe> probes) throws IOException {
+    private TinyCsvLoggerFlex(BufferedWriter bw, VoltageSensor vs, String urlHint, String fileName, List<Probe> probes) throws IOException {
         this.bw = bw;
         this.vSensor = vs;
         this.urlHint = urlHint;
+        this.fileName = fileName;
         this.probes.addAll(probes);
 
         List<String> header = new ArrayList<>();
@@ -69,7 +72,7 @@ public final class TinyCsvLoggerFlex {
 
             String url = "http://192.168.43.1:8080/db/FIRST/data/" + fname;
             return new TinyCsvLoggerFlex(bw, vs, url + (runTag == null ? "" : "  tag=" + runTag),
-                    List.of(probes));
+                    fname, Arrays.asList(probes));
         } catch (Exception e) {
             throw new RuntimeException("TinyCsvLoggerFlex init failed: " + e.getMessage(), e);
         }
@@ -95,6 +98,7 @@ public final class TinyCsvLoggerFlex {
 
     public void close() { try { bw.close(); } catch (Exception ignored) {} }
     public String getUrlHint() { return urlHint; }
+    public String getFileName() { return fileName; }
 
     public static Probe doubleCol(String name, DoubleSupplier sup) {
         return new Probe() {
@@ -102,6 +106,17 @@ public final class TinyCsvLoggerFlex {
             public void append(StringBuilder sb) {
                 sb.append(',');
                 appendDouble(sb, safeDouble(sup), 3);
+            }
+        };
+    }
+
+    public static Probe textCol(String name, Supplier<String> sup) {
+        return new Probe() {
+            public String[] headers() { return new String[]{name}; }
+            public void append(StringBuilder sb) {
+                String value = null;
+                try { value = sup.get(); } catch (Exception ignored) {}
+                sb.append(',').append(clean(value));
             }
         };
     }
@@ -146,6 +161,11 @@ public final class TinyCsvLoggerFlex {
                 sb.append(','); appendDouble(sb, h, 4);
             }
         };
+    }
+
+    private static String clean(String value) {
+        if (value == null) return "";
+        return value.replace(',', ' ').replace('\n', ' ').replace('\r', ' ');
     }
 
     private static double safeDouble(DoubleSupplier s) { try { return s.getAsDouble(); } catch (Exception e) { return Double.NaN; } }
