@@ -48,10 +48,11 @@ public class FusedManualTeleop extends LinearOpMode {
     //   goBILDA 6000rpm (28 ticks/rev) ~2700 TPS -> F ~ 12. MEASURE YOURS (see MEASURE_MAX_TPS).
     // Starting point from the FTC guide: P = 0.1*F, I = 0.1*P, D = 0. Then tune P up on Dashboard
     // until recovery after a shot is fast without oscillating.
-    public static double TUNED_P = 1.2;
-    public static double TUNED_I = 0.12;
-    public static double TUNED_D = 0.0;
+    public static double TUNED_P = 30;
+    public static double TUNED_I = 0;
+    public static double TUNED_D = 10;
     public static double TUNED_F = 12.0;
+    public static double BANG_BANG_MAX = 2000;
 
     // Set true on Dashboard to run the flywheel at full open-loop power and read "Actual Shooter TPS".
     // Use that number to compute TUNED_F, then set this back to false.
@@ -303,6 +304,7 @@ public class FusedManualTeleop extends LinearOpMode {
     // Only send PIDF to the hub when the Dashboard values actually change
     private void applyPidfIfChanged() {
         if (launchMotor == null) return;
+
         if (TUNED_P != appliedP || TUNED_I != appliedI || TUNED_D != appliedD || TUNED_F != appliedF) {
             PIDFCoefficients pidf = new PIDFCoefficients(TUNED_P, TUNED_I, TUNED_D, TUNED_F);
             launchMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidf);
@@ -327,7 +329,7 @@ public class FusedManualTeleop extends LinearOpMode {
                 launchMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
                 inMeasureMode = true;
             }
-            launchMotor.setPower(1.0);
+            launchMotor.setVelocity(MAX_TPS_CAP);
             return;
         } else if (inMeasureMode) {
             launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
@@ -336,13 +338,21 @@ public class FusedManualTeleop extends LinearOpMode {
         }
 
 
-        applyPidfIfChanged();
+        if(launchMotor.getVelocity() < shooterTPS-180){
+            launchMotor.setVelocity(BANG_BANG_MAX);
+        } else if(launchMotor.getVelocity() > shooterTPS+180){
+            launchMotor.setVelocity(0);
+        }
+        else{
+            applyPidfIfChanged();
+            shooterTPS = Math.min(shooterTPS, MAX_TPS_CAP);
+            launchMotor.setVelocity(Math.max(0.0, shooterTPS));
+        }
 
 
         // ONE controller only: the hub's velocity PIDF. (Bang-bang removed: its setPower()
         // calls were overwriting the velocity target every loop.)
-        shooterTPS = Math.min(shooterTPS, MAX_TPS_CAP);
-        launchMotor.setVelocity(Math.max(0.0, shooterTPS));
+
         // launchMotor1.setVelocity(Math.max(0.0, shooterTPS));
     }
 
