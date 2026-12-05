@@ -75,7 +75,6 @@ public class TurretService {
     public void setTargetAngle(double radians) {
         double clamped = Math.max(TurretConfig.min, Math.min(TurretConfig.max, radians));
 
-        // A new target starts a fresh PID run so the derivative doesn't kick and old integral isn't reused.
         if (Math.abs(clamped - targetAngle) > 1e-9) {
             resetPid();
         }

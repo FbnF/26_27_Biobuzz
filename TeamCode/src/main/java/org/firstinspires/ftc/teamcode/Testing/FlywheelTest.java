@@ -11,7 +11,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class FlywheelTest extends LinearOpMode {
 
     private DcMotorEx motor;
-    private Servo servo;
+    //    private Servo servo;
     double targetTPS;
     double position = 1;
 
@@ -20,7 +20,7 @@ public class FlywheelTest extends LinearOpMode {
         // "motor" must match the name you gave this motor in the
         // Robot Controller's Configure Robot Hardware screen.
         motor = hardwareMap.get(DcMotorEx.class, "launchMotor");
-        servo = hardwareMap.get(Servo.class, "turretServo");
+        //servo = hardwareMap.get(Servo.class, "turretServo");
 
 
         motor.setDirection(DcMotorEx.Direction.REVERSE);
@@ -35,17 +35,17 @@ public class FlywheelTest extends LinearOpMode {
             if (gamepad1.y) targetTPS = 1400;
             if (gamepad1.rightBumperWasPressed()) targetTPS-=50;
             if (gamepad1.leftBumperWasPressed()) targetTPS+=50;
-            if(gamepad1.rightTriggerWasPressed()){
+        /*    if(gamepad1.rightTriggerWasPressed()){
                 position = 1;
                 servo.setPosition(position);
             }
             if(gamepad1.leftTriggerWasPressed()){
                 position = 0;
                 servo.setPosition(position);
-            }
+            }*/
 
             telemetry.addData("Turret Speed", targetTPS);
-            telemetry.addData("ServoPos", position);
+           // telemetry.addData("ServoPos", position);
             telemetry.update();
 
 

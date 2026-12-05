@@ -33,7 +33,7 @@ public class FakeTele extends LinearOpMode {
         Pose startPose = OpModeStorage.getPoseForTeleOp(fallbackPose);
 
         follower.setPose(startPose);
-        logger.init(hardwareMap, follower::pose);
+   //     logger.init(hardwareMap, follower::pose);
 
         try {
             while (opModeIsActive()) {

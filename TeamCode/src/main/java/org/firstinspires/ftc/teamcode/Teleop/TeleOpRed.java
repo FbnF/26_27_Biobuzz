@@ -10,6 +10,8 @@ import org.firstinspires.ftc.teamcode.Services.EKalmanFilterAI;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.Config.HardwareConfig;
 import org.firstinspires.ftc.teamcode.Services.initializationService;
+import org.firstinspires.ftc.teamcode.Services.LLService;
+import org.firstinspires.ftc.teamcode.Services.ShooterService;
 
 @TeleOp(name = "TeleopRed")
 public class TeleOpRed extends OpMode {
@@ -18,7 +20,7 @@ public class TeleOpRed extends OpMode {
 
     private DcMotorEx transferMotor;
     private DcMotorEx turretServoMotor;
-    private DcMotorEx turretFlywheelMotor;
+    private DcMotorEx launchMotor;
     private DcMotorEx intakeMotor;
     private static final double xdd = HardwareConfig.xdd;
 
@@ -42,6 +44,8 @@ public class TeleOpRed extends OpMode {
 
     private final EKalmanFilterAI ekf = new EKalmanFilterAI(initialX, initialY, initialTheta);
 
+    private LLService llService = new LLService();
+
     @Override
     public void init() {
         follower = Constants.create(hardwareMap);
@@ -49,7 +53,7 @@ public class TeleOpRed extends OpMode {
 
         transferMotor = hardwareMap.get(DcMotorEx.class, "transferMotor");
         turretServoMotor = hardwareMap.get(DcMotorEx.class, "turretServoMotor");
-        turretFlywheelMotor = hardwareMap.get(DcMotorEx.class, "turretFlywheelMotor");
+        //     turretFlywheelMotor = hardwareMap.get(DcMotorEx.class, "turretFlywheelMotor");
         intakeMotor = hardwareMap.get(DcMotorEx.class, "intakeMotor");
     }
 
@@ -85,6 +89,9 @@ public class TeleOpRed extends OpMode {
         prevTheta = currentTheta;
 
         double[] fusedPose = ekf.update(deltaDist, deltaTheta, tagDetected, tagX, tagY, tagHeading);
+        double distanceFollower = Math.hypot(72-follower.pose().x(), 72-follower.pose().y());
+
+        launchMotor.setVelocity(ShooterService.getInstance().calculateVelocity(distanceFollower, true, true));
 
         deltaT++;
 

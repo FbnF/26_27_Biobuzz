@@ -36,10 +36,10 @@ public class PIDFManualTeleop extends LinearOpMode {
     private CRServo contServo;
 
     // Tuned PIDF Coefficients (enter final numbers from PIDFFlywheelTuning here)
-    public static double TUNED_P = 430.0;
-    public static double TUNED_I = 1.0;
-    public static double TUNED_D = 0.0;
-    public static double TUNED_F = 24.41;
+    public static double TUNED_P = 1.2;
+    public static double TUNED_I = 0.0;
+    public static double TUNED_D = 5;
+    public static double TUNED_F = 1.5;
 
     public static double TPS_TOL = 25.0;
     public static double TPS_STEP = 25.0; // 25 TPS per D-Pad Up/Down press
@@ -64,7 +64,7 @@ public class PIDFManualTeleop extends LinearOpMode {
     private boolean shooting = false;
     private double gatePos = 0.11;
     private double intakeTPS = 0.0;
-    public double shooterTPS = 1100;
+    public static double shooterTPS = 1100;
     private double curTransferTps = 700.0;
     private double turretPower = 0.0;
 
@@ -87,7 +87,7 @@ public class PIDFManualTeleop extends LinearOpMode {
         try {
             launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
             launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-            launchMotor.setDirection(DcMotorSimple.Direction.FORWARD);            launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+            launchMotor.setDirection(DcMotorSimple.Direction.REVERSE);            launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         } catch (Exception ignored) {
             launchMotor = null;
         }
