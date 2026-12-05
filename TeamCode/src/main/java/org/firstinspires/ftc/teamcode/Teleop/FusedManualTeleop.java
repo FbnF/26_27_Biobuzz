@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.Teleop;
 
+
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
@@ -14,19 +15,24 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 
+
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.Services.LoggingService;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
+
 import java.util.Timer;
 import java.util.TimerTask;
+
 
 @Config
 @TeleOp(name = "FusedManualTeleop", group = "TeleOp")
 public class FusedManualTeleop extends LinearOpMode {
 
+
     private Follower follower;
     private final LoggingService logger = LoggingService.getInstance();
+
 
     private DcMotorEx launchMotor;
     private DcMotorEx turretMotor;
@@ -36,16 +42,26 @@ public class FusedManualTeleop extends LinearOpMode {
     private Servo gateServo;
     private CRServo contServo;
 
-    // Tuned PIDF Coefficients (enter final numbers from PIDFFlywheelTuning here)
-    public static double TUNED_P = 430.0;
-    public static double TUNED_I = 1.0;
-    public static double TUNED_D = 0.0;
-    public static double TUNED_F = 24.41;
 
-    public static double TPS_ToL_BANG = 240;
+    // ---------------- Flywheel PIDF ----------------
+    // F = 32767 / (max measured TPS at full power).
+    //   goBILDA 6000rpm (28 ticks/rev) ~2700 TPS -> F ~ 12. MEASURE YOURS (see MEASURE_MAX_TPS).
+    // Starting point from the FTC guide: P = 0.1*F, I = 0.1*P, D = 0. Then tune P up on Dashboard
+    // until recovery after a shot is fast without oscillating.
+    public static double TUNED_P = 1.2;
+    public static double TUNED_I = 0.12;
+    public static double TUNED_D = 0.0;
+    public static double TUNED_F = 12.0;
+
+    // Set true on Dashboard to run the flywheel at full open-loop power and read "Actual Shooter TPS".
+    // Use that number to compute TUNED_F, then set this back to false.
+    public static boolean MEASURE_MAX_TPS = false;
+
+
     public static double TPS_TOL = 25.0;
     public static double TPS_STEP = 25.0; // 25 TPS per D-Pad Up/Down press
     public static double MAX_TPS_CAP = 2800.0; // Absolute safety cap
+
 
     public static long firstTiming = 12;
     public static long secondTiming = 24;
@@ -60,9 +76,6 @@ public class FusedManualTeleop extends LinearOpMode {
     public static double gatePostrd = 0.11;
 
 
-
-
-
     private boolean shooting = false;
     private double gatePos = 0.11;
     private double intakeTPS = 0.0;
@@ -70,6 +83,12 @@ public class FusedManualTeleop extends LinearOpMode {
     private double curTransferTps = 700.0;
     private double turretPower = 0.0;
 
+    // Last coefficients actually sent to the hub (so we only resend when Dashboard changes them)
+    private double appliedP = Double.NaN, appliedI = Double.NaN, appliedD = Double.NaN, appliedF = Double.NaN;
+    private boolean inMeasureMode = false;
+
+
+    // Previous RAW button states for edge detection
     private boolean lastRightTrigger2 = false;
     private boolean lastLeftTrigger2 = false;
     private boolean lastLeftBumper2 = false;
@@ -80,29 +99,35 @@ public class FusedManualTeleop extends LinearOpMode {
     private boolean lastY2 = false;
     private boolean lastX2 = false;
 
+
     @Override
     public void runOpMode() {
         Telemetry dashTelemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
+
         follower = Constants.create(hardwareMap);
+
 
         try {
             launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
-            launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-            launchMotor.setDirection(DcMotorSimple.Direction.FORWARD);            launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+            launchMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+            launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+            launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER); // set ONCE, not every loop
+            applyPidfIfChanged();
         } catch (Exception ignored) {
             launchMotor = null;
         }
 /*
-        try {
-            launchMotor1 = hardwareMap.get(DcMotorEx.class, "launchMotor1");
-            launchMotor1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-            launchMotor1.setDirection(DcMotorSimple.Direction.FORWARD);            launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        } catch (Exception ignored) {
-            launchMotor1 = null;
-        }
+       try {
+           launchMotor1 = hardwareMap.get(DcMotorEx.class, "launchMotor1");
+           launchMotor1.setDirection(DcMotorSimple.Direction.FORWARD);
+           launchMotor1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT); // was launchMotor (bug)
+           launchMotor1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+       } catch (Exception ignored) {
+           launchMotor1 = null;
+       }
+*/
 
- */
 
         try { turretMotor = hardwareMap.get(DcMotorEx.class, "turretMotor"); } catch (Exception ignored) {}
         try { transferMotor = hardwareMap.get(DcMotorEx.class, "transferMotor"); } catch (Exception ignored) {}
@@ -110,41 +135,52 @@ public class FusedManualTeleop extends LinearOpMode {
         try { gateServo = hardwareMap.get(Servo.class, "gateServo"); } catch (Exception ignored) {}
         try { contServo = hardwareMap.get(CRServo.class, "contServo"); } catch (Exception ignored) {}
 
+
         if (contServo != null) {
             contServo.setDirection(CRServo.Direction.REVERSE);
             contServo.setPower(0);
         }
 
+
         if (gateServo != null) {
             gateServo.setPosition(gatePos);
         }
+
 
         dashTelemetry.addLine("PIDF Manual TeleOp Ready");
         dashTelemetry.addData("Launch Motor", launchMotor != null ? "OK" : "MISSING");
         dashTelemetry.update();
 
+
         waitForStart();
+
 
         if (isStopRequested()) return;
 
+
         logger.init(this, follower::pose, () -> launchMotor != null ? launchMotor.getVelocity() : Double.NaN);
+
 
         try {
             while (opModeIsActive()) {
                 follower.update();
+
 
                 double axial = -gamepad1.right_stick_y;
                 double lateral = -gamepad1.left_stick_x;
                 double turn = -gamepad1.right_stick_x;
                 follower.manual(axial, lateral, turn);
 
+
                 intakeLogic();
                 tpsAdjustments();
+
 
                 shooterLogic(firstTiming, secondTiming, thirdTiming);
                 settingPowers();
                 postData(dashTelemetry);
                 logger.record();
+
 
                 updateButtonStates();
             }
@@ -161,36 +197,42 @@ public class FusedManualTeleop extends LinearOpMode {
         }
     }
 
+
+    // FIX: store the RAW button state. Previously this stored xxxWasPressed(), which is
+    // already an edge signal, so holding a button re-triggered every loop.
     private void updateButtonStates() {
         lastRightTrigger2 = gamepad2.right_trigger > 0.5;
         lastLeftTrigger2 = gamepad2.left_trigger > 0.5;
-        lastLeftBumper2 = gamepad2.leftBumperWasPressed();
-        lastDpadRight2 = gamepad2.dpadRightWasPressed();
-        lastDpadLeft2 = gamepad2.dpadLeftWasPressed();
-        lastDpadUp2 = gamepad2.dpadUpWasPressed();
-        lastDpadDown2 = gamepad2.dpadDownWasPressed();
-        lastY2 = gamepad2.yWasPressed();
-        lastX2 = gamepad2.xWasPressed();
+        lastLeftBumper2 = gamepad2.left_bumper;
+        lastDpadRight2 = gamepad2.dpad_right;
+        lastDpadLeft2 = gamepad2.dpad_left;
+        lastDpadUp2 = gamepad2.dpad_up;
+        lastDpadDown2 = gamepad2.dpad_down;
+        lastY2 = gamepad2.y;
+        lastX2 = gamepad2.x;
     }
+
 
     private void intakeLogic() {
         boolean rightTriggerPressed = (gamepad2.right_trigger > 0.5) && !lastRightTrigger2;
         boolean leftTriggerPressed = (gamepad2.left_trigger > 0.5) && !lastLeftTrigger2;
         boolean leftBumperPressed = gamepad2.left_bumper && !lastLeftBumper2;
 
+
         if (rightTriggerPressed && !shooting) {
-            if (transferMotor != null) transferMotor.setPower(0.7);
+            if (transferMotor != null) transferMotor.setPower(0.8);
             intakeTPS = 0.9;
         }
         if (leftTriggerPressed && !shooting) {
-            if (transferMotor != null) transferMotor.setPower(0.7);
+            if (transferMotor != null) transferMotor.setPower(0.8);
             intakeTPS = 0.0;
         }
         if (leftBumperPressed && !shooting) {
-            if (transferMotor != null) transferMotor.setPower(-0.7);
+            if (transferMotor != null) transferMotor.setPower(-0.8);
             intakeTPS = -0.9;
         }
     }
+
 
     private void tpsAdjustments() {
         boolean dpadRightPressed = gamepad2.dpad_right && !lastDpadRight2;
@@ -198,20 +240,23 @@ public class FusedManualTeleop extends LinearOpMode {
         boolean dpadUpPressed = gamepad2.dpad_up && !lastDpadUp2;
         boolean dpadDownPressed = gamepad2.dpad_down && !lastDpadDown2;
 
+
         if (dpadRightPressed && !shooting) curTransferTps += TPS_STEP;
         if (dpadLeftPressed && !shooting) curTransferTps -= TPS_STEP;
         if (dpadUpPressed) shooterTPS = Math.min(MAX_TPS_CAP, shooterTPS + TPS_STEP);
         if (dpadDownPressed) shooterTPS = Math.max(0.0, shooterTPS - TPS_STEP);
     }
 
+
     private void shooterLogic(long fst, long snd, long trd) {
         boolean yPressed = gamepad2.y && !lastY2;
         boolean xPressed = gamepad2.x && !lastX2;
 
+
         if (yPressed) {
-            Timer timer = new Timer();
-            Timer timer2 = new Timer();
-            Timer timer3 = new Timer();
+            // One timer for the whole sequence; cancelled after the last step (no leaked threads)
+            final Timer timer = new Timer();
+
 
             shooting = true;
             if (transferMotor != null) transferMotor.setPower(0);
@@ -221,26 +266,25 @@ public class FusedManualTeleop extends LinearOpMode {
                 @Override
                 public void run() {
                     //   gatePos = gatePosefst;
-                    transferMotor.setPower(transferMotorfst);
-                    intakeMotor.setPower(0.0);
-                    timer.cancel(); // Stop the timer
+                    if (transferMotor != null) transferMotor.setPower(transferMotorfst);
+                    // NOTE: settingPowers() re-applies intakeTPS every loop, so this alone won't hold
+                    if (intakeMotor != null) intakeMotor.setPower(0.0);
                 }
             }, fst);
-            timer2.schedule(new TimerTask() {
+            timer.schedule(new TimerTask() {
                 @Override
                 public void run() {
                     //  gatePos = getGatePosesnd;
-                    transferMotor.setPower(getTransferMotor2nd);
-                    timer.cancel(); // Stop the timer
+                    if (transferMotor != null) transferMotor.setPower(getTransferMotor2nd);
                 }
             }, snd);
-            timer3.schedule(new TimerTask() {
+            timer.schedule(new TimerTask() {
                 @Override
                 public void run() {
                     //   gatePos = gatePostrd;
-                    transferMotor.setPower(getTransferMotortrd);
-                    intakeMotor.setPower(0.0);
-                    timer.cancel(); // Stop the timer
+                    if (transferMotor != null) transferMotor.setPower(getTransferMotortrd);
+                    if (intakeMotor != null) intakeMotor.setPower(0.0);
+                    timer.cancel(); // last step: stop the timer thread
                 }
             }, trd);
             if (contServo != null) contServo.setPower(1.0);
@@ -249,45 +293,65 @@ public class FusedManualTeleop extends LinearOpMode {
             shooting = false;
             if (transferMotor != null) transferMotor.setPower(1.0);
             intakeTPS = 0.9;
-            gatePos = 0.11;
+            gatePos = 0.16;
             if (contServo != null) contServo.setPower(0.0);
         }
         turretPower = gamepad2.right_stick_x;
     }
+
+
+    // Only send PIDF to the hub when the Dashboard values actually change
+    private void applyPidfIfChanged() {
+        if (launchMotor == null) return;
+        if (TUNED_P != appliedP || TUNED_I != appliedI || TUNED_D != appliedD || TUNED_F != appliedF) {
+            PIDFCoefficients pidf = new PIDFCoefficients(TUNED_P, TUNED_I, TUNED_D, TUNED_F);
+            launchMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidf);
+            // launchMotor1.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidf);
+            appliedP = TUNED_P; appliedI = TUNED_I; appliedD = TUNED_D; appliedF = TUNED_F;
+        }
+    }
+
 
     private void settingPowers() {
         if (gateServo != null) gateServo.setPosition(gatePos);
         if (intakeMotor != null) intakeMotor.setPower(intakeTPS);
         if (turretMotor != null) turretMotor.setPower(turretPower);
 
-        if (launchMotor != null) {
-            shooterTPS = Math.min(shooterTPS, MAX_TPS_CAP);
-            if (shooterTPS > 0) {
-                PIDFCoefficients pidf = new PIDFCoefficients(TUNED_P, TUNED_I, TUNED_D, TUNED_F);
-                launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-                launchMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidf);
-                //launchMotor1.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidf);
-               // launchMotor1.setVelocity(shooterTPS);
-                launchMotor.setVelocity(shooterTPS);
-            } else {
-                launchMotor.setVelocity(0.0);
-                launchMotor.setPower(0.0);
-                //launchMotor1.setPower(0.0);
+
+        if (launchMotor == null) return;
+
+
+        // Measurement mode: full open-loop power to find max TPS for computing F
+        if (MEASURE_MAX_TPS) {
+            if (!inMeasureMode) {
+                launchMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+                inMeasureMode = true;
             }
-            if(shooterTPS < shooterTPS - TPS_ToL_BANG){
-                launchMotor.setPower(0.9);
-                //launchMotor1.setPower(0.9);
-            } else if (shooterTPS > shooterTPS + TPS_ToL_BANG) {
-                launchMotor.setPower(0.0);
-              //  launchMotor1.setPower(0.0);
-            }
+            launchMotor.setPower(1.0);
+            return;
+        } else if (inMeasureMode) {
+            launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            inMeasureMode = false;
+            appliedP = Double.NaN; // force PIDF resend after mode change
         }
+
+
+        applyPidfIfChanged();
+
+
+        // ONE controller only: the hub's velocity PIDF. (Bang-bang removed: its setPower()
+        // calls were overwriting the velocity target every loop.)
+        shooterTPS = Math.min(shooterTPS, MAX_TPS_CAP);
+        launchMotor.setVelocity(Math.max(0.0, shooterTPS));
+        // launchMotor1.setVelocity(Math.max(0.0, shooterTPS));
     }
+
 
     private void postData(Telemetry dashTelemetry) {
         double actualTPS = (launchMotor != null) ? launchMotor.getVelocity() : 0.0;
         double error = shooterTPS - actualTPS;
         boolean isSettled = Math.abs(error) <= TPS_TOL;
+
 
         TelemetryPacket packet = new TelemetryPacket();
         packet.put("Target Shooter TPS", shooterTPS);
@@ -296,7 +360,12 @@ public class FusedManualTeleop extends LinearOpMode {
         packet.put("Motor Power", launchMotor != null ? launchMotor.getPower() * 1000.0 : 0.0);
         FtcDashboard.getInstance().sendTelemetryPacket(packet);
 
+
         dashTelemetry.addLine("PIDF Manual TeleOp Running");
+        if (MEASURE_MAX_TPS) {
+            dashTelemetry.addLine("MEASURE MODE: full power. F = 32767 / Actual TPS");
+            dashTelemetry.addData("Suggested F", "%.2f", actualTPS > 1 ? 32767.0 / actualTPS : 0.0);
+        }
         dashTelemetry.addData("Target Shooter TPS", "%.0f tps (dpad up/down +/- 25)", shooterTPS);
         dashTelemetry.addData("Current Shooter TPS", "%.0f tps", actualTPS);
         dashTelemetry.addData("Shooter Error", "%.0f tps", error);
@@ -306,11 +375,13 @@ public class FusedManualTeleop extends LinearOpMode {
         dashTelemetry.addData("Shooter Power", "%.3f", launchMotor != null ? launchMotor.getPower() : 0.0);
         //dashTelemetry.addData("Shooter Power 1", "%.3f", launchMotor1 != null ? launchMotor1.getPower() : 0.0);
 
+
         dashTelemetry.addData("Shooter Settled", isSettled);
         dashTelemetry.addData("Is Shooting", shooting);
         dashTelemetry.addData("Gate Position", "%.2f", gatePos);
         dashTelemetry.addData("Tuned P", "%.5f", TUNED_P);
         dashTelemetry.addData("Tuned I", "%.5f", TUNED_I);
+        dashTelemetry.addData("Tuned D", "%.5f", TUNED_D);
         dashTelemetry.addData("Tuned F", "%.5f", TUNED_F);
         dashTelemetry.update();
     }
