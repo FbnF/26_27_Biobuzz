@@ -11,8 +11,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@TeleOp(name = "TestTeleOp")
-public class TestTeleop extends OpMode {
+@TeleOp(name = "TestTeleOp1")
+public class TestTeleop1 extends OpMode {
 
     private Follower follower;
 

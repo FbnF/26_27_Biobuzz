@@ -9,9 +9,9 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 
-@TeleOp(name = "TurretTest", group = "Turret")
+@TeleOp(name = "TurretTest1", group = "Turret")
 
-public class TurretTest extends LinearOpMode {
+public class TurretTest1 extends LinearOpMode {
     DcMotorEx motor;
     double TPS = 1000;
 

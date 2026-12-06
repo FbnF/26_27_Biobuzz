@@ -38,7 +38,9 @@ public class LoggingService {
 
         HardwareMap hardwareMap = opMode.hardwareMap;
         DcMotorEx launchMotor = getMotor(hardwareMap, "launchMotor");
+        DcMotorEx launchMotor1 = getMotor(hardwareMap, "launchMotor1");
         DcMotorEx intakeMotor = getMotor(hardwareMap, "intakeMotor");
+
 
         Supplier<Pose> safePose = poseSupplier != null ? poseSupplier : () -> null;
         DoubleSupplier safeTps = currentTpsSupplier != null ? currentTpsSupplier : () -> Double.NaN;
@@ -50,6 +52,7 @@ public class LoggingService {
                     TinyCsvLoggerFlex.textCol("teleop", () -> teleopName),
                     TinyCsvLoggerFlex.doubleCol("current_tps", safeTps),
                     TinyCsvLoggerFlex.motorEx("launch", launchMotor),
+                    TinyCsvLoggerFlex.motorEx("launch1", launchMotor1),
                     TinyCsvLoggerFlex.motorEx("intake", intakeMotor),
                     TinyCsvLoggerFlex.pedroPose("pose", safePose)
             );
