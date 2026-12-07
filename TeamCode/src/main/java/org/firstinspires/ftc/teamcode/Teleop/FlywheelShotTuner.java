@@ -48,7 +48,6 @@ import java.io.File;
 //   right trigger  intake in
 //   left trigger   intake stop
 //   left bumper    intake reverse
-//   right stick x  turret
 //
 // After a volley:
 //   1. In FTC Dashboard, open "ShotResults" and pick UNDER, IN or OVER for each ball
@@ -122,7 +121,6 @@ public class FlywheelShotTuner extends LinearOpMode {
     private LoggingService logger = LoggingService.getInstance();
     private FlywheelController flywheel;
 
-    private DcMotorEx turretMotor;
     private DcMotorEx transferMotor;
     private DcMotorEx intakeMotor;
     private Servo gateServo;
@@ -160,7 +158,6 @@ public class FlywheelShotTuner extends LinearOpMode {
         // This sets up both flywheel motors (names are in FlywheelConfig)
         flywheel = new FlywheelController(hardwareMap);
 
-        turretMotor = hardwareMap.get(DcMotorEx.class, "turretMotor");
         transferMotor = hardwareMap.get(DcMotorEx.class, "transferMotor");
         intakeMotor = hardwareMap.get(DcMotorEx.class, "intakeMotor");
         gateServo = hardwareMap.get(Servo.class, "gateServo");
@@ -196,7 +193,6 @@ public class FlywheelShotTuner extends LinearOpMode {
 
             runShooter();
 
-            turretMotor.setPower(gamepad2.right_stick_x);
 
             showTelemetry(dashTelemetry);
             logger.record();
@@ -207,7 +203,6 @@ public class FlywheelShotTuner extends LinearOpMode {
         intakeMotor.setPower(0);
         transferMotor.setPower(0);
         contServo.setPower(0);
-        turretMotor.setPower(0);
     }
 
     private void checkButtons() {
