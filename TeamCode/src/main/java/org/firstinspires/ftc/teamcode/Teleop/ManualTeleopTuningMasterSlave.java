@@ -103,7 +103,7 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
       //  launchMotor.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidf);
         launchMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
     //    launchMotor1.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidf1);
-        launchMotor1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        launchMotor1.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         transferMotor = hardwareMap.get(DcMotorEx.class, "transferMotor");
         intakeMotor = hardwareMap.get(DcMotorEx.class, "intakeMotor");
         gateServo = hardwareMap.get(Servo.class, "gateServo");
@@ -189,6 +189,12 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
         }
         if(gamepad2.dpadRightWasPressed()){
             activePower += 0.05;
+        }
+        if (activePower < 0) {
+            activePower = 0;
+        }
+        if (activePower > 1) {
+            activePower = 1;
         }
 
 
