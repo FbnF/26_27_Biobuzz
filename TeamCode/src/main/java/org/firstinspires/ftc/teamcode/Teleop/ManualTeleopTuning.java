@@ -33,11 +33,26 @@ public class ManualTeleopTuning extends OpMode {
     private DcMotorEx intakeMotor;
     private Servo gateServo;
     private CRServo contServo;
-    public static double shooterTPS = 1130;
+    public double shooterTPS = 150;
     public static double P = 1350;
     public static double I = 3.5;
     public static double D = 0;
-    public static double F = 3;
+    public static double F = 11.4;
+    public static double P1 = 1350;
+    public static double I1 = 3.5;
+    public static double D1 = 0;
+    public static double F1 = 11.4;
+
+    private double currP = P;
+    private double currI = I;
+    private double currD = D;
+    private double currF = F;
+
+
+    private double currP1 = P1;
+    private double currI1 = P1;
+    private double currD1 = D1;
+    private double currF1 = F1;
 
     public static long sndTiming = 150;
     public static long trdTiming = 500;
@@ -69,7 +84,7 @@ public class ManualTeleopTuning extends OpMode {
 
 
     private PIDFCoefficients pidf = new PIDFCoefficients(P, I, D, F);
-    List<LynxModule> allHubs = hardwareMap.getAll(LynxModule.class);
+    private PIDFCoefficients pidf1 = new PIDFCoefficients(P1, I1, D1, F1);
 
 
 
@@ -77,16 +92,22 @@ public class ManualTeleopTuning extends OpMode {
     public void init() {
         follower = Constants.create(hardwareMap);
         launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
+        launchMotor1 = hardwareMap.get(DcMotorEx.class, "launchMotor1");
         launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        launchMotor.setDirection(DcMotorSimple.Direction.REVERSE);
-        launchMotor.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidf);
-        launchMotor1.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidf);
+        launchMotor1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        launchMotor.setDirection(DcMotorSimple.Direction.FORWARD);
+        launchMotor1.setDirection(DcMotorSimple.Direction.REVERSE);
+      //  launchMotor.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidf);
+        launchMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        launchMotor1.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidf1);
         transferMotor = hardwareMap.get(DcMotorEx.class, "transferMotor");
         intakeMotor = hardwareMap.get(DcMotorEx.class, "intakeMotor");
         gateServo = hardwareMap.get(Servo.class, "gateServo");
         contServo = hardwareMap.get(CRServo.class, "contServo");
         gateServo.setPosition(0.16);
         activeTPS = shooterTPS;
+
+        List<LynxModule> allHubs = hardwareMap.getAll(LynxModule.class);
 
         for (LynxModule hub : allHubs) {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
@@ -107,6 +128,17 @@ public class ManualTeleopTuning extends OpMode {
 
    //     loopTimer.reset();
 
+
+
+/*
+        if(currP != P || currI != I || currD != D || currF != F){
+            currP = P; currI = I; currD = D; currF = F;
+            launchMotor.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidf);
+        }*/
+        if(currP1 != P1 || currI1 != I1 || currD1 != D1 || currF1 != F1){
+            currP1 = P1; currI1 = I1; currD1 = D1; currF1 = F1;
+            launchMotor1.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidf1);
+        }
 
         logger.record();
 
@@ -134,13 +166,14 @@ public class ManualTeleopTuning extends OpMode {
            isShooting = true;
         }
 
+        if(gamepad2.dpadDownWasPressed()){
+            shooterTPS -= 10;
+        }
         if(gamepad2.dpadUpWasPressed()){
             shooterTPS += 10;
         }
-        if(gamepad2.dpadDownWasPressed()){
-            shooterTPS -= 10;
 
-        }
+        activeTPS = shooterTPS;
 
         TelemetryPacket packet = new TelemetryPacket();
         double launchMotorV = launchMotor.getVelocity();
@@ -148,8 +181,8 @@ public class ManualTeleopTuning extends OpMode {
         packet.put("Target Shooter TPS", activeTPS);
         packet.put("Actual Shooter TPS", launchMotorV);
         packet.put("Actual Shooter TPS1", launchMotorV1);
-        packet.put("Shooter Error", shooterTPS-launchMotorV);
-        packet.put("Shooter Error1", shooterTPS-launchMotorV1);
+        packet.put("Shooter Error", activeTPS-launchMotorV);
+        packet.put("Shooter Error1", activeTPS-launchMotorV1);
         packet.put("Loop Time", loopTimer);
         FtcDashboard.getInstance().sendTelemetryPacket(packet);
         contServo.setPower(contServoPower);
@@ -160,15 +193,12 @@ public class ManualTeleopTuning extends OpMode {
         if(isShooting){
             if(shootTimer.milliseconds() >= elapsedTime+fourthTiming){
                 transferPower = sndTransferPower;
-                //  launchMotor.setVelocity(sndLaunchVelocity);
                 activeTPS = shooterTPS+sndLaunchVelocity;
             } else if(shootTimer.milliseconds() >= elapsedTime+trdTiming){
                 transferPower = trdTransferPower;
-                // launchMotor.setVelocity(trdLaunchVelocity);
                 activeTPS =  shooterTPS+trdLaunchVelocity;
             } else if(shootTimer.milliseconds() >= elapsedTime+sndTiming){
                 transferPower = fourthTransferPower;
-                //   launchMotor.setVelocity(fourthLaunchVelocity);
                 activeTPS = shooterTPS+fourthLaunchVelocity;
             } else{
                 isShooting = false;
