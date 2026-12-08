@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.Teleop;
 
+import static org.firstinspires.ftc.teamcode.Config.FlywheelConfig.*;
+
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
@@ -7,44 +9,48 @@ import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.pedropathing.follower.Follower;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.CRServo;
-import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.Servo;
-import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.ReadWriteFile;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.Config.FlywheelConfig;
 import org.firstinspires.ftc.teamcode.Config.ShotResults;
+import org.firstinspires.ftc.teamcode.Config.TunedValues;
 import org.firstinspires.ftc.teamcode.Services.FlywheelController;
-import org.firstinspires.ftc.teamcode.Services.LoggingService;
+import org.firstinspires.ftc.teamcode.Services.ShooterController;
+import org.firstinspires.ftc.teamcode.Services.ShooterTrace;
+import org.firstinspires.ftc.teamcode.Services.ShotRecord;
+import org.firstinspires.ftc.teamcode.Services.StateSpaceVelocityController;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import java.io.File;
+import java.io.FileWriter;
+import java.util.List;
+import java.util.Locale;
 
-// Teleop for tuning the shooter.
+// Teleop for tuning the shooter. Run "Shooter: Auto Tune" first (no balls) so the flywheel
+// numbers are measured and saved; this OpMode loads them automatically.
 //
-// Instead of guessing transfer timings, the transfer only runs when the flywheel
-// is up to speed. When a ball hits the flywheel, the speed drops. We see that drop,
-// stop the transfer, wait for the flywheel to get back to speed, then feed the
-// next ball. That way every ball leaves at the same speed.
+// Shooting is done by ShooterController: each ball is fed only when the flywheel is at speed,
+// the transfer stops the moment the ball's speed dip is seen, and the next ball goes as soon as
+// the wheel is back up. If a ball doesn't go in, it backs up and pushes again, and says why if
+// it gives up. Every setting is in Config/FlywheelConfig.
 //
-// SPEED FINDER: after every volley, tell the robot where each ball went and it
-// picks the next speed for you. It starts with big changes and makes them
-// smaller each time it switches between too slow and too fast. When enough
-// volleys in a row are good, it saves the distance and speed.
+// SPEED FINDER: after every volley, tell the robot where each ball went and it picks the next
+// speed for you. It starts with big changes and makes them smaller each time it switches
+// between too slow and too fast. When enough volleys in a row are good, it saves the distance
+// and speed.
 //
 // Gamepad 2:
-//   Y            shoot all the balls
-//   X            stop shooting / close gate
-//   B            switch between PID and state space
-//   A            flywheel on / off
-//   dpad up      target speed up
-//   dpad down    target speed down
-//   dpad right   distance +5 inches (measure it with a tape!)
-//   dpad left    distance -5 inches
+//   Y              shoot BALLS_PER_BURST balls (FlywheelConfig)
+//   X              stop shooting / close gate
+//   B              switch between PID and state space
+//   A              flywheel on / off
+//   right bumper   clear a flywheel fault (after fixing the problem)
+//   dpad up/down   target speed up / down
+//   dpad right     distance +5 inches (measure it with a tape!)
+//   dpad left      distance -5 inches
 //   right trigger  intake in
 //   left trigger   intake stop
 //   left bumper    intake reverse
@@ -62,39 +68,18 @@ import java.io.File;
 //   even, but less than half IN -> speed is about right but the balls are
 //                                  spread out, so the speed stays the same
 //
-// Saved speeds are added to /sdcard/FIRST/settings/shooter_speeds.txt
+// Saved:
+//   /sdcard/FIRST/settings/shooter_speeds.txt                distance -> speed, each time one is saved
+//   /sdcard/FIRST/shooter_logs/shots_<time>.csv              one row per ball, with under/in/over
+//   /sdcard/FIRST/shooter_logs/trace_tuner_<date-time>.csv   one row per loop, for debugging
 // Gamepad 1: drive
 //
-// In FTC Dashboard, graph "target", "velocity" and "volts x100".
+// In FTC Dashboard, graph "target", "velocity", "raw velocity" and "volts x100".
 @Config
 @TeleOp(name = "FlywheelShotTuner", group = "TeleOp")
 public class FlywheelShotTuner extends LinearOpMode {
 
-    // ----- Shooter settings (change these in Dashboard) -----
-    // Old speeds were about 1150. The new 24:16 belt spins the flywheel 1.5x faster,
-    // so start around 2/3 of that.
-    public static double TARGET_TPS = 800;
     public static double TPS_STEP = 25;
-    public static double MAX_TPS = 2600;
-
-    public static int BALLS_PER_VOLLEY = 4;
-
-    // true = stop the transfer after each shot until the flywheel is back to speed
-    // false = keep the transfer running the whole time (like the old code)
-    public static boolean PAUSE_BETWEEN_SHOTS = true;
-
-    // We count a shot when the speed drops this far below the target
-    public static double SHOT_DROP_TPS = 60;
-
-    // If no shot happens for this many seconds, the robot is probably empty
-    public static double FEED_TIMEOUT_S = 1.5;
-
-    public static double TRANSFER_FEED_POWER = 1.0;
-    public static double CONT_SERVO_FEED_POWER = 1.0;
-    public static double INTAKE_WHILE_SHOOTING = 0.9;
-
-    public static double GATE_CLOSED = 0.11;
-    public static double GATE_OPEN = 0.35;
 
     // ----- Speed finder settings -----
     // How far the robot is from the goal right now (measure with a tape)
@@ -107,36 +92,20 @@ public class FlywheelShotTuner extends LinearOpMode {
     // How many good volleys in a row before the speed gets saved
     public static int IN_ANSWERS_TO_SAVE = 2;
 
-    // ----- Shooting steps -----
-    // NOT_SHOOTING  - normal driving and intaking
-    // SPINNING_UP   - gate open, waiting for the flywheel to be ready
-    // FEEDING       - transfer on, waiting for a ball to hit the flywheel
-    // RECOVERING    - a ball just shot, waiting for the flywheel to get back to speed
-    private enum ShootStep { NOT_SHOOTING, SPINNING_UP, FEEDING, RECOVERING }
-
-    private ShootStep shootStep = ShootStep.NOT_SHOOTING;
-    private ElapsedTime stepTimer = new ElapsedTime();
-
     private Follower follower;
-    private LoggingService logger = LoggingService.getInstance();
+    private ShooterController shooter;
     private FlywheelController flywheel;
-
     private DcMotorEx transferMotor;
     private DcMotorEx intakeMotor;
-    private Servo gateServo;
-    private CRServo contServo;
 
     private boolean flywheelOn = true;
     private double intakePower = 0;
     private double transferPower = 0;
 
-    // Info about each shot so we can show it on the screen
-    private int shotsFired = 0;
-    private double speedBeforeShot = 0;
-    private double lowestSpeed = 0;
-    private double[] shotSpeed = new double[10];
-    private double[] shotLowestSpeed = new double[10];
-    private double[] shotRecoverTime = new double[10];
+    // The volley being fired / waiting for an answer
+    private boolean wasBusy = false;
+    private int volleyFirstShot = 0;  // index into shooter.getShots() where this volley starts
+    private int volleyShots = 0;
 
     // Speed finder
     private enum Answer { NONE, UNDERSHOT, OVERSHOT, IN, MIXED }
@@ -149,63 +118,82 @@ public class FlywheelShotTuner extends LinearOpMode {
     private double[] savedTps = new double[30];
     private int savedCount = 0;
 
+    // Logs
+    private ShooterTrace trace;
+    private File shotsFile;
+    private boolean shotsChanged = false;
+    private int shotsTraced = 0, failuresSaved = 0;
+    private String lastFault = null, lastFeedProblem = null;
+
     @Override
     public void runOpMode() {
         Telemetry dashTelemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
         follower = Constants.create(hardwareMap);
 
-        // This sets up both flywheel motors (names are in FlywheelConfig)
-        flywheel = new FlywheelController(hardwareMap);
-
-        transferMotor = hardwareMap.get(DcMotorEx.class, "transferMotor");
-        intakeMotor = hardwareMap.get(DcMotorEx.class, "intakeMotor");
-        gateServo = hardwareMap.get(Servo.class, "gateServo");
-        contServo = hardwareMap.get(CRServo.class, "contServo");
-
-        // Brake so the spikes stop right away when we pause between shots
-        transferMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        contServo.setDirection(CRServo.Direction.REVERSE);
-        gateServo.setPosition(GATE_CLOSED);
+        // Flywheel (both motors), transfer, contServo and gate. Names are in FlywheelConfig.
+        shooter = new ShooterController(hardwareMap);
+        flywheel = shooter.flywheel;
+        transferMotor = hardwareMap.get(DcMotorEx.class, TRANSFER_MOTOR);
+        intakeMotor = hardwareMap.get(DcMotorEx.class, INTAKE_MOTOR);
 
         dashTelemetry.addLine("FlywheelShotTuner ready");
         dashTelemetry.addLine("Y = shoot, X = stop, B = switch PID / state space");
+        dashTelemetry.addData("Saved tuning", TunedValues.getStatus());
+        if (kV == 0) dashTelemetry.addLine("WARNING: kV is 0. Run 'Shooter: Auto Tune' first.");
         dashTelemetry.update();
 
         finderStep = FINDER_START_STEP_TPS;
 
         waitForStart();
 
-        logger.init(this, follower::pose, () -> flywheel.getMeasuredTps());
+        trace = new ShooterTrace("tuner");
+        trace.mark("START");
+        shotsFile = new File(TunedValues.DIR, "shots_" + System.currentTimeMillis() + ".csv");
 
-        while (opModeIsActive()) {
-            follower.update();
-            follower.manual(-gamepad1.right_stick_y, -gamepad1.left_stick_x, -gamepad1.right_stick_x);
+        try {
+            while (opModeIsActive()) {
+                follower.update();
+                follower.manual(-gamepad1.right_stick_y, -gamepad1.left_stick_x, -gamepad1.right_stick_x);
 
-            checkButtons();
+                checkButtons();
 
-            if (flywheelOn) {
-                flywheel.setTargetTps(Math.min(TARGET_TPS, MAX_TPS));
-            } else {
-                flywheel.setTargetTps(0);
+                if (flywheelOn) {
+                    shooter.spinUp(Math.min(TARGET_TPS, MAX_TPS));
+                }
+
+                // Intake. While a volley is firing the shooter owns the transfer.
+                if (shooter.isBusy()) {
+                    intakeMotor.setPower(INTAKE_WHILE_SHOOTING);
+                } else {
+                    intakeMotor.setPower(intakePower);
+                    transferMotor.setPower(transferPower);
+                }
+
+                shooter.update();
+                checkVolleyDone();
+                checkMotorPair();
+                traceAndSave();
+
+                showTelemetry(dashTelemetry);
             }
-            flywheel.update();
-
-            runShooter();
-
-
-            showTelemetry(dashTelemetry);
-            logger.record();
+        } finally {
+            shooter.stop();
+            intakeMotor.setPower(0);
+            transferMotor.setPower(0);
+            trace.mark("STOP");
+            trace.log("stopped", shooter);
+            trace.close();
+            saveShots();
         }
-
-        logger.stop();
-        flywheel.stop();
-        intakeMotor.setPower(0);
-        transferMotor.setPower(0);
-        contServo.setPower(0);
     }
 
     private void checkButtons() {
+        if (gamepad2.rightBumperWasPressed() && flywheel.getFault() != null) {
+            trace.mark("clear fault");
+            flywheel.clearFault();
+        }
+
         // After a volley, the buttons are used to answer how it went
         if (waitingForAnswer) {
             if (gamepad2.aWasPressed()) {
@@ -215,22 +203,27 @@ public class FlywheelShotTuner extends LinearOpMode {
                 waitingForAnswer = false;
                 clearResults();
                 finderMessage = "Skipped that volley";
+                trace.mark("volley skipped");
             }
             return;
         }
 
         if (gamepad2.dpadRightWasPressed()) {
             DISTANCE_IN = DISTANCE_IN + DISTANCE_STEP_IN;
+            trace.mark("distance " + DISTANCE_IN);
         }
         if (gamepad2.dpadLeftWasPressed()) {
             DISTANCE_IN = DISTANCE_IN - DISTANCE_STEP_IN;
+            trace.mark("distance " + DISTANCE_IN);
         }
 
         if (gamepad2.dpadUpWasPressed()) {
             TARGET_TPS = TARGET_TPS + TPS_STEP;
+            trace.mark("target " + TARGET_TPS);
         }
         if (gamepad2.dpadDownWasPressed()) {
             TARGET_TPS = TARGET_TPS - TPS_STEP;
+            trace.mark("target " + TARGET_TPS);
         }
         if (TARGET_TPS > MAX_TPS) {
             TARGET_TPS = MAX_TPS;
@@ -241,13 +234,16 @@ public class FlywheelShotTuner extends LinearOpMode {
 
         if (gamepad2.bWasPressed()) {
             FlywheelConfig.USE_STATE_SPACE = !FlywheelConfig.USE_STATE_SPACE;
+            trace.mark(USE_STATE_SPACE ? "state space ON" : "state space OFF");
         }
         if (gamepad2.aWasPressed()) {
             flywheelOn = !flywheelOn;
+            if (!flywheelOn) shooter.stop();
+            trace.mark(flywheelOn ? "flywheel on" : "flywheel off");
         }
 
         // Intake buttons only work when we are not shooting
-        if (shootStep == ShootStep.NOT_SHOOTING) {
+        if (!shooter.isBusy()) {
             if (gamepad2.rightTriggerWasPressed()) {
                 intakePower = 0.9;
                 transferPower = 0.7;
@@ -263,34 +259,37 @@ public class FlywheelShotTuner extends LinearOpMode {
         }
 
         if (gamepad2.yWasPressed()) {
-            if (shootStep == ShootStep.NOT_SHOOTING && flywheelOn) {
-                startShooting();
+            if (!shooter.isBusy() && flywheelOn) {
+                volleyFirstShot = shooter.getShots().size();
+                shooter.fire(BALLS_PER_BURST);
+                trace.mark("Y: fire " + BALLS_PER_BURST);
             }
         }
-        if (gamepad2.xWasPressed()) {
-            stopShooting();
+        if (gamepad2.xWasPressed() && shooter.isBusy()) {
+            shooter.cancelBurst();
+            trace.mark("X: stop shooting");
         }
     }
 
-    private void startShooting() {
-        shotsFired = 0;
-        goToStep(ShootStep.SPINNING_UP);
-    }
-
-    private void stopShooting() {
-        // If we stopped while recovering, still save that shot
-        if (shootStep == ShootStep.RECOVERING) {
-            saveShot(-1);
+    // When a volley ends (all balls shot, X pressed, or the feed gave up), ask how it went
+    private void checkVolleyDone() {
+        boolean busy = shooter.isBusy();
+        if (wasBusy && !busy) {
+            volleyShots = shooter.getShots().size() - volleyFirstShot;
+            if (volleyShots > 0) {
+                waitingForAnswer = true;
+            }
         }
-        transferPower = 0;
-        goToStep(ShootStep.NOT_SHOOTING);
+        wasBusy = busy;
     }
 
-    // Called when all the balls are shot (not when X is pressed)
-    private void volleyDone() {
-        stopShooting();
-        if (shotsFired > 0) {
-            waitingForAnswer = true;
+    // Two motors geared together reading opposite ways = fighting through the gears: shut it down
+    private void checkMotorPair() {
+        if (flywheel.hasSecondMotor() && flywheel.getMotor1Tps() * flywheel.getMotor2Tps() < 0
+                && flywheel.checkMotorPair() != null) {
+            shooter.stop();
+            flywheelOn = false;
+            trace.mark("MOTORS FIGHTING, stopped: " + flywheel.checkMotorPair());
         }
     }
 
@@ -308,7 +307,7 @@ public class FlywheelShotTuner extends LinearOpMode {
         int under = 0;
         int in = 0;
         int over = 0;
-        for (int i = 0; i < shotsFired && i < results.length; i++) {
+        for (int i = 0; i < volleyShots && i < results.length; i++) {
             if (results[i] == ShotResults.Result.UNDER) {
                 under = under + 1;
             }
@@ -325,6 +324,16 @@ public class FlywheelShotTuner extends LinearOpMode {
             finderMessage = "Pick UNDER / IN / OVER in Dashboard first, then press A";
             return;
         }
+
+        // Put the answers in the shot log too, next to each ball's speed data
+        List<ShotRecord> shots = shooter.getShots();
+        for (int i = 0; i < volleyShots && i < results.length; i++) {
+            int j = volleyFirstShot + i;
+            if (j < shots.size() && results[i] != ShotResults.Result.NOT_SET) {
+                shots.get(j).result = results[i].name().toLowerCase(Locale.US);
+            }
+        }
+        shotsChanged = true;
 
         String counts = under + " under, " + in + " in, " + over + " over";
 
@@ -346,6 +355,7 @@ public class FlywheelShotTuner extends LinearOpMode {
             answer(Answer.MIXED);
             finderMessage = counts + " -> speed is about right but shots are spread out. Speed stays the same.";
         }
+        trace.mark("answer: " + finderMessage);
 
         clearResults();
     }
@@ -430,126 +440,98 @@ public class FlywheelShotTuner extends LinearOpMode {
         }
         String newLine = "distance " + DISTANCE_IN + " in, speed " + TARGET_TPS + " tps\n";
         ReadWriteFile.writeFile(file, oldText + newLine);
+        trace.mark("saved speed: " + newLine.trim());
     }
 
-    private void goToStep(ShootStep newStep) {
-        shootStep = newStep;
-        stepTimer.reset();
-    }
+    // ---------------- Logs ----------------
 
-    private void runShooter() {
-        double speed = flywheel.getVelocityTps();
-        double target = flywheel.getTargetTps();
-
-        if (shootStep == ShootStep.NOT_SHOOTING) {
-            gateServo.setPosition(GATE_CLOSED);
-            contServo.setPower(0);
-            intakeMotor.setPower(intakePower);
-            transferMotor.setPower(transferPower);
-            return;
+    // Trace row, events for things that changed, and the shots file whenever it changed
+    private void traceAndSave() {
+        String fault = flywheel.getFault();
+        if (fault != null && !fault.equals(lastFault)) trace.mark("FAULT: " + fault);
+        lastFault = fault;
+        String feed = shooter.getLastFeedProblem();
+        if (feed != null && !feed.equals(lastFeedProblem)) trace.mark("FEED: " + feed);
+        lastFeedProblem = feed;
+        List<ShotRecord> shots = shooter.getShots();
+        while (shotsTraced < shots.size()) {
+            ShotRecord s = shots.get(shotsTraced++);
+            trace.mark("shot " + s.burst + "." + s.index);
+            shotsChanged = true;
         }
-
-        // Everything below is for when we are shooting
-        gateServo.setPosition(GATE_OPEN);
-        intakeMotor.setPower(INTAKE_WHILE_SHOOTING);
-
-        if (shootStep == ShootStep.SPINNING_UP) {
-            feeders(false);
-
-            if (flywheel.isReady()) {
-                goToStep(ShootStep.FEEDING);
-            }
+        if (failuresSaved != shooter.getFeedFailures().size()) {
+            failuresSaved = shooter.getFeedFailures().size();
+            shotsChanged = true;
         }
-
-        else if (shootStep == ShootStep.FEEDING) {
-            feeders(true);
-
-            if (speed < target - SHOT_DROP_TPS) {
-                // The speed dropped, so a ball just hit the flywheel
-                shotsFired = shotsFired + 1;
-                lowestSpeed = speed;
-                goToStep(ShootStep.RECOVERING);
-            } else {
-                // Remember the speed right before the shot
-                speedBeforeShot = speed;
-
-                if (stepTimer.seconds() > FEED_TIMEOUT_S) {
-                    // No ball came, the robot is empty
-                    volleyDone();
-                }
-            }
-        }
-
-        else if (shootStep == ShootStep.RECOVERING) {
-            if (PAUSE_BETWEEN_SHOTS) {
-                feeders(false);
-            } else {
-                feeders(true);
-            }
-
-            if (speed < lowestSpeed) {
-                lowestSpeed = speed;
-            }
-
-            if (flywheel.isReady()) {
-                saveShot(stepTimer.milliseconds());
-
-                if (shotsFired >= BALLS_PER_VOLLEY) {
-                    volleyDone();
-                } else {
-                    goToStep(ShootStep.FEEDING);
-                }
-            }
+        String stage = shooter.isBusy() ? "firing" : waitingForAnswer ? "waiting for answer" : flywheelOn ? "spinning" : "off";
+        trace.log(stage, shooter);
+        if (shotsChanged) {
+            saveShots();
+            shotsChanged = false;
         }
     }
 
-    private void feeders(boolean on) {
-        if (on) {
-            transferMotor.setPower(TRANSFER_FEED_POWER);
-            contServo.setPower(CONT_SERVO_FEED_POWER);
-        } else {
-            transferMotor.setPower(0);
-            contServo.setPower(0);
-        }
+    private void saveShots() {
+        if (shotsFile == null) return;
+        try {
+            new File(TunedValues.DIR).mkdirs();
+            try (FileWriter w = new FileWriter(shotsFile)) {
+                w.write(ShotRecord.csvHeader() + ",distance_in\n");
+                for (ShotRecord s : shooter.getShots()) w.write(s.toCsv() + "," + DISTANCE_IN + "\n");
+                for (ShotRecord s : shooter.getFeedFailures()) w.write(s.toCsv() + "," + DISTANCE_IN + "\n"); // result = "not fed"
+            }
+        } catch (Exception ignored) { }
     }
 
-    private void saveShot(double recoverTimeMs) {
-        int i = shotsFired - 1;
-        if (i < 0 || i >= shotSpeed.length) {
-            return;
-        }
-        shotSpeed[i] = speedBeforeShot;
-        shotLowestSpeed[i] = lowestSpeed;
-        shotRecoverTime[i] = recoverTimeMs;
-    }
+    // ---------------- Screen ----------------
 
     private void showTelemetry(Telemetry dashTelemetry) {
         // Graph in Dashboard
         TelemetryPacket packet = new TelemetryPacket();
         packet.put("target", flywheel.getTargetTps());
-        packet.put("velocity", flywheel.getVelocityTps());
-        packet.put("raw velocity", flywheel.getMeasuredTps());
+        packet.put("velocity", flywheel.getTps());
+        packet.put("raw velocity", flywheel.getRawTps());
         packet.put("volts x100", flywheel.getAppliedVolts() * 100);
+        if (flywheel.hasSecondMotor()) {
+            packet.put("motor1 tps", flywheel.getMotor1Tps());
+            packet.put("motor2 tps", flywheel.getMotor2Tps());
+        }
         FtcDashboard.getInstance().sendTelemetryPacket(packet);
+
+        if (flywheel.getFault() != null) {
+            dashTelemetry.addLine("!! POWER CUT: " + flywheel.getFault() + "  (fix it, then right bumper)");
+        } else if (flywheel.getPendingProblem() != null) {
+            dashTelemetry.addLine("! " + flywheel.getPendingProblem());
+        }
+        String pair = flywheel.checkMotorPair();
+        if (pair != null) dashTelemetry.addLine("!! " + pair);
+        if (shooter.getLastFeedProblem() != null) dashTelemetry.addLine("!! FEED: " + shooter.getLastFeedProblem());
 
         if (FlywheelConfig.USE_STATE_SPACE) {
             dashTelemetry.addData("Controller", "STATE SPACE");
-            dashTelemetry.addData("LQR gain", "%.4f", flywheel.getLqrGain());
+            if (flywheel.getController() instanceof StateSpaceVelocityController) {
+                dashTelemetry.addData("LQR gain (compare to kP)", "%.5f",
+                        ((StateSpaceVelocityController) flywheel.getController()).getLqrGain());
+            }
         } else {
-            dashTelemetry.addData("Controller", "PID");
+            dashTelemetry.addData("Controller", "PID (kP %.4f)", kP);
         }
         dashTelemetry.addData("Target", "%.0f tps", flywheel.getTargetTps());
-        dashTelemetry.addData("Speed", "%.0f tps", flywheel.getVelocityTps());
-        dashTelemetry.addData("Error", "%.0f tps", flywheel.getErrorTps());
+        dashTelemetry.addData("Speed", "%.0f tps", flywheel.getTps());
+        dashTelemetry.addData("Error", "%.0f tps", flywheel.getTargetTps() - flywheel.getTps());
         dashTelemetry.addData("Volts", "%.2f", flywheel.getAppliedVolts());
         dashTelemetry.addData("Battery", "%.2f", flywheel.getBatteryVolts());
         dashTelemetry.addData("Ready", flywheel.isReady());
-        dashTelemetry.addData("Step", shootStep);
-        dashTelemetry.addData("Shots", shotsFired);
+        dashTelemetry.addData("Step", shooter.getState());
+        dashTelemetry.addData("Loop", "%.1f ms", flywheel.getLoopMs());
+        double firstTry = shooter.getFirstTryRate();
+        dashTelemetry.addData("Feed", "%s first try, %d retries, %d gave up",
+                Double.isNaN(firstTry) ? "-" : String.format(Locale.US, "%.0f%%", 100 * firstTry),
+                shooter.getTotalRetries(), shooter.getFeedFailures().size());
 
         if (waitingForAnswer) {
             dashTelemetry.addLine("");
-            dashTelemetry.addLine("WHERE DID EACH BALL GO?");
+            dashTelemetry.addLine("WHERE DID EACH BALL GO? (" + volleyShots + " shot)");
             dashTelemetry.addLine("Pick them in Dashboard -> ShotResults");
             dashTelemetry.addLine("Then A = send   X = skip");
             dashTelemetry.addLine("");
@@ -559,17 +541,21 @@ public class FlywheelShotTuner extends LinearOpMode {
         dashTelemetry.addData("Distance", "%.0f in (dpad left/right)", DISTANCE_IN);
         dashTelemetry.addData("Next change", "%.0f tps", finderStep);
         dashTelemetry.addData("Good volleys in a row", "%d of %d", inInARow, IN_ANSWERS_TO_SAVE);
-        dashTelemetry.addLine(finderMessage);
+        if (!finderMessage.isEmpty()) dashTelemetry.addLine(finderMessage);
         for (int i = 0; i < savedCount; i++) {
             dashTelemetry.addData("Saved", "%.0f in -> %.0f tps", savedDistance[i], savedTps[i]);
         }
 
-        dashTelemetry.addLine("--- Last volley ---");
-        for (int i = 0; i < shotsFired && i < shotSpeed.length; i++) {
-            dashTelemetry.addData("Ball " + (i + 1),
-                    "shot at %.0f, dropped to %.0f, back in %.0f ms",
-                    shotSpeed[i], shotLowestSpeed[i], shotRecoverTime[i]);
+        // Last few balls: speed when fed, how far it dropped, how fast it came back
+        List<ShotRecord> shots = shooter.getShots();
+        for (int i = Math.max(0, shots.size() - 4); i < shots.size(); i++) {
+            ShotRecord s = shots.get(i);
+            dashTelemetry.addLine(String.format(Locale.US,
+                    "#%d.%d  fed@%.0f  dip %.0f  recov %.0fms%s  %s",
+                    s.burst, s.index, s.tpsAtFeed, s.targetTps - s.minTps, s.recoveryMs,
+                    s.feedAttempts > 1 ? "  (" + s.feedAttempts + " pushes)" : "", s.result));
         }
+        if (trace.getError() != null) dashTelemetry.addLine("! " + trace.getError());
         dashTelemetry.update();
     }
 }

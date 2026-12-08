@@ -4,7 +4,9 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
 import org.firstinspires.ftc.teamcode.Services.EKalmanFilterAI;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
@@ -55,6 +57,13 @@ public class TeleOpRed extends OpMode {
         turretServoMotor = hardwareMap.get(DcMotorEx.class, "turretServoMotor");
         //     turretFlywheelMotor = hardwareMap.get(DcMotorEx.class, "turretFlywheelMotor");
         intakeMotor = hardwareMap.get(DcMotorEx.class, "intakeMotor");
+
+        // launchMotor was never fetched, so loop() crashed on launchMotor.setVelocity.
+        // setVelocity only holds speed in RUN_USING_ENCODER. Direction matches PIDFManualTeleop.
+        launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
+        launchMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
     }
 
     @Override

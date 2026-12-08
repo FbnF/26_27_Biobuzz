@@ -50,7 +50,7 @@ public class ManualTeleopTuning extends OpMode {
 
 
     private double currP1 = P1;
-    private double currI1 = P1;
+    private double currI1 = I1;
     private double currD1 = D1;
     private double currF1 = F1;
 
@@ -64,6 +64,8 @@ public class ManualTeleopTuning extends OpMode {
     public static double sndLaunchVelocity = 70;
     public static double trdLaunchVelocity = 420;
     public static double fourthLaunchVelocity = 670;
+    /** After this many ms from Y, the boost sequence ends and the wheel goes back to shooterTPS. */
+    public static long sequenceEndMs = 900;
 
     private double intakePower;
     private double transferPower;
@@ -137,6 +139,7 @@ public class ManualTeleopTuning extends OpMode {
         }*/
         if(currP1 != P1 || currI1 != I1 || currD1 != D1 || currF1 != F1){
             currP1 = P1; currI1 = I1; currD1 = D1; currF1 = F1;
+            pidf1 = new PIDFCoefficients(P1, I1, D1, F1); // rebuild, or Dashboard edits never reach the motor
             launchMotor1.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidf1);
         }
 
@@ -183,25 +186,32 @@ public class ManualTeleopTuning extends OpMode {
         packet.put("Actual Shooter TPS1", launchMotorV1);
         packet.put("Shooter Error", activeTPS-launchMotorV);
         packet.put("Shooter Error1", activeTPS-launchMotorV1);
-        packet.put("Loop Time", loopTimer);
+        packet.put("Loop Time", loopTimer.milliseconds());
+        loopTimer.reset();
         FtcDashboard.getInstance().sendTelemetryPacket(packet);
         contServo.setPower(contServoPower);
         intakeMotor.setPower(intakePower);
         transferMotor.setPower(transferPower);
 
 
+        // Per-ball boosts after Y. Checked latest-first, so each stage takes over from the one
+        // before it. Before sndTiming (ball 1) the wheel stays at shooterTPS but the sequence
+        // keeps running. (It used to end on the first loop, so no boost ever happened.)
         if(isShooting){
-            if(shootTimer.milliseconds() >= elapsedTime+fourthTiming){
-                transferPower = sndTransferPower;
-                activeTPS = shooterTPS+sndLaunchVelocity;
-            } else if(shootTimer.milliseconds() >= elapsedTime+trdTiming){
-                transferPower = trdTransferPower;
-                activeTPS =  shooterTPS+trdLaunchVelocity;
-            } else if(shootTimer.milliseconds() >= elapsedTime+sndTiming){
+            double t = shootTimer.milliseconds() - elapsedTime;
+            if(t >= sequenceEndMs){
+                isShooting = false;
+                activeTPS = shooterTPS;
+            } else if(t >= fourthTiming){
                 transferPower = fourthTransferPower;
                 activeTPS = shooterTPS+fourthLaunchVelocity;
+            } else if(t >= trdTiming){
+                transferPower = trdTransferPower;
+                activeTPS =  shooterTPS+trdLaunchVelocity;
+            } else if(t >= sndTiming){
+                transferPower = sndTransferPower;
+                activeTPS = shooterTPS+sndLaunchVelocity;
             } else{
-                isShooting = false;
                 activeTPS = shooterTPS;
             }
         }
@@ -213,5 +223,10 @@ public class ManualTeleopTuning extends OpMode {
 
         //loopTime = loopTimer.milliseconds();
        // follower.update();
+    }
+
+    @Override
+    public void stop() {
+        logger.stop(); // close the log file (it was left open)
     }
 }

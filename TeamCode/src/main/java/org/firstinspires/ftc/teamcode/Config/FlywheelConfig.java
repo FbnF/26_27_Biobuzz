@@ -2,95 +2,149 @@ package org.firstinspires.ftc.teamcode.Config;
 
 import com.acmerobotics.dashboard.config.Config;
 
-// Flywheel numbers. You can change all of these live in FTC Dashboard.
-//
-// Tuning steps:
-//   1. Run "FlywheelCharacterization" with no balls in the robot.
-//      Copy kS, kV and kA from the screen into this file.
-//   2. Run "FlywheelShotTuner" and look at the graph in Dashboard.
-//      With only kS and kV the speed should already be close to the target.
-//   3. Turn up kP until the flywheel gets back to speed quickly after a shot.
-//      If the line on the graph starts bouncing up and down, kP is too high.
-//   4. After the flywheel holds its speed, change the target speed until the balls go in.
-//
-// Speeds are in ticks per second (what getVelocity() gives you).
-// Voltages are in volts.
+/**
+ * Every flywheel/shooter number, in one place. Editable live from FTC Dashboard.
+ * How it all works, and the tuning steps: Config/FLYWHEEL_README.md.
+ *
+ * Tuning (the robot does most of it):
+ *   1. Run "Shooter: Auto Tune" (Testing/FlywheelAutoTune) with NO balls. It measures kS, kV,
+ *      kA, noise and kP and SAVES them on the Control Hub. They load automatically, so the
+ *      zeros below are only used until the first Auto Tune.
+ *   2. Run "FlywheelShotTuner" to find the speed for each distance (UNDER / IN / OVER).
+ *
+ * UNITS: flywheel speed is TPS (encoder ticks per second, same as launchMotor.getVelocity()
+ * and the ShooterConfig tables). Output is VOLTS, not power, so a full battery and a tired
+ * battery shoot the same.
+ */
 @Config
 public class FlywheelConfig {
+    // ---- Hardware (names from PIDFManualTeleop; directions from ManualTeleopTuningMasterSlave,
+    //      FORWARD/FORWARD, the setup confirmed working on Dec 6) ----
+    public static String FLYWHEEL_MOTOR = "launchMotor";
+    public static boolean FLYWHEEL_REVERSED = false;
+    /**
+     * Second flywheel motor, geared to the first. Set to "" for a single motor.
+     * On this robot both motors run FORWARD (same flag), matching ManualTeleopTuningMasterSlave.
+     * Run "Shooter: Auto Tune": it checks this at 2 V before going any faster, and stops with
+     * MOTORS FIGHTING if it's wrong. If both encoders read negative, flip BOTH flags.
+     */
+    public static String FLYWHEEL_MOTOR_2 = "launchMotor1";
+    public static boolean FLYWHEEL_2_REVERSED = false;
+    /**
+     * Which encoder to read speed from: 0 = average both (needs BOTH encoder cables plugged in),
+     * 1 or 2 = only that motor. If only one motor has its encoder cable, set this to that motor.
+     * With one encoder, the encoder-agreement check is skipped; the 2 V "did it move" check still runs.
+     */
+    public static int SPEED_FROM_MOTOR = 0;
+    public static String TRANSFER_MOTOR = "transferMotor";
+    public static String FEED_CR_SERVO = "contServo";
+    public static boolean FEED_CR_SERVO_REVERSED = true;
+    public static String GATE_SERVO = "gateServo";
+    public static String INTAKE_MOTOR = "intakeMotor";
 
-    // ----- Motors -----
-    // The flywheel has two motors geared to each other. Only the main motor's
-    // encoder is used for speed.
-    public static String MAIN_MOTOR_NAME = "launchMotor";
-    public static String SECOND_MOTOR_NAME = "launchMotor1";
+    // ---- Feedforward: volts = kS + kV*tps (+ kA*tps/s). Measured and saved by "Shooter: Auto Tune" ----
+    /** Volts needed just to get the wheel turning (friction). */
+    public static double kS = 0.0;
+    /** Volts per TPS at steady speed (TPS at the MOTOR). For 6000 rpm goBILDAs (2800 TPS free) expect ~0.004. */
+    public static double kV = 0.0;
+    /** Volts per (TPS per second). Only the state-space controller uses it. Two motors roughly halve it. */
+    public static double kA = 0.0;
 
-    // Two motors geared straight to each other spin opposite ways, so one of
-    // them is usually reversed compared to the other.
-    // DANGER: if these are wrong, the motors fight each other and can burn out.
-    // FlywheelCharacterization checks this for you before it does anything else.
-    public static boolean MAIN_MOTOR_REVERSED = true;
-    public static boolean SECOND_MOTOR_REVERSED = false;
+    // ---- Feedback (simple controller) ----
+    /** Volts per TPS of error. Tune ON THE GRAPH with no balls. Start ~0.005. */
+    public static double kP = 0.0;
+    /** 0..1, weight on the newest velocity reading. 1 = no filtering. */
+    public static double VELOCITY_FILTER_ALPHA = 0.6;
 
-    // ----- Feedforward (get these from FlywheelCharacterization) -----
-
-    // Volts it takes to just barely start the wheel moving (friction)
-    public static double kS = 0.30;
-
-    // Volts needed for each tick per second of speed
-    public static double kV = 0.0042;
-
-    // Volts needed to speed the wheel up. Only the state space mode uses this.
-    public static double kA = 0.0015;
-
-
-    // ----- Which controller to use -----
-
-    // false = feedforward + PID
-    // true  = state space
+    // ---- State-space controller (optional) ----
     public static boolean USE_STATE_SPACE = false;
+    /** LQR: TPS of error we'd tolerate... */
+    public static double LQR_TPS_TOLERANCE = 20;
+    /** ...for this many volts of effort. Smaller tolerance or bigger volts = more aggressive. */
+    public static double LQR_VOLT_EFFORT = 12;
+    /** Kalman: trust in the model (TPS std dev per loop). Bigger = trust encoder more. */
+    public static double KALMAN_MODEL_STDDEV = 10;
+    /** Kalman: encoder noise (TPS std dev). Bigger = smoother but laggier estimate. */
+    public static double KALMAN_SENSOR_STDDEV = 30;
 
+    // ---- Shot sequencing ----
+    /** Starting speed. The 24:16 belt spins the wheel 1.5x faster than before, so ~2/3 of the old ~1150. */
+    public static double TARGET_TPS = 800;
+    /** "Ready" = within this many TPS of target... */
+    public static double READY_TOLERANCE_TPS = 20;
+    /** ...continuously for this long. Stops us firing as the wheel swings through target. */
+    public static double READY_SETTLE_MS = 80;
+    /**
+     * RAPID FIRE: between balls of a burst, feed the next one as soon as the wheel is back
+     * within this many TPS of target (no settle wait). The tight READY check above is only
+     * for the FIRST ball. Bigger = faster bursts, slightly more speed spread. 0 = use the tight
+     * check for every ball (slowest, most even).
+     */
+    public static double BURST_TOLERANCE_TPS = 50;
+    /**
+     * A raw-encoder drop this far below the TARGET (2 readings in a row, or 1 reading 1.5x as far) = a ball went through.
+     * Auto Tune sets it to about 40% of a real ball's dip, and at least 4x the raw_tps noise.
+     */
+    public static double SHOT_DIP_TPS = 40;
 
-    // ----- PID (used when USE_STATE_SPACE is false) -----
+    // ---- Misfeeds (transfer spins but the ball doesn't reach the wheel) ----
+    /** Push for this long; no speed dip by then = this push failed. */
+    public static double FEED_ATTEMPT_MS = 600;
+    /** After a failed push: back up briefly to re-seat the ball, then push again, this many times. */
+    public static int FEED_RETRIES = 2;
+    public static double UNJAM_MS = 150;
+    public static double TRANSFER_UNJAM_POWER = -0.6;
+    /**
+     * Transfer current above this during a failed push = JAMMED (pushing against something).
+     * Auto Tune sets it from the transfer's current with no balls.
+     */
+    public static double TRANSFER_STUCK_AMPS = 2.5;
+    /**
+     * OPTIONAL distance sensor looking at the last ball spot before the wheel (config name).
+     * "" = no sensor. With one, the code knows "out of balls" from "ball stuck" for certain.
+     */
+    public static String HANDOFF_SENSOR = "";
+    /** Closer than this = a ball is at the handoff. Check the value on telemetry with and without a ball. */
+    public static double HANDOFF_BALL_MM = 60;
 
-    // Extra volts for each tick per second we are too slow.
-    // Example: kP = 0.01 and we are 100 tps too slow, we add 1 volt.
-    public static double kP = 0.01;
-    public static double kI = 0.0;
+    /** Feed powers while pushing a ball into the wheel (PIDFManualTeleop used 1.0 for both). */
+    public static double TRANSFER_FEED_POWER = 1.0;
+    public static double CR_SERVO_FEED_POWER = 1.0;
+    /**
+     * What the transfer does BETWEEN balls. 0 = stop. If balls still creep into the wheel while
+     * stopped, try a small negative value to pull the next ball back, or set CLOSE_GATE_BETWEEN_BALLS.
+     */
+    public static double TRANSFER_HOLD_POWER = 0.0;
+    public static double CR_SERVO_HOLD_POWER = 0.0;
+    public static boolean CLOSE_GATE_BETWEEN_BALLS = false;
 
-    // kI only builds up when we are closer than this to the target
-    public static double I_ZONE = 60.0;
+    /** Intake power while a burst is firing (FlywheelShotTuner), to keep balls moving up. */
+    public static double INTAKE_WHILE_SHOOTING = 0.9;
 
+    public static double GATE_OPEN = 0.35;
+    public static double GATE_CLOSED = 0.11;
 
-    // ----- State space (used when USE_STATE_SPACE is true) -----
+    /** Hard voltage cap. */
+    public static double MAX_VOLTS = 12.0;
+    /** Safety cap, same as PIDFManualTeleop.MAX_TPS_CAP. */
+    public static double MAX_TPS = 2800;
 
-    // How much speed error we are OK with. Smaller number = fights harder.
-    // Start at 300. If it bounces, make it bigger. If it is slow, make it smaller.
-    public static double QELMS = 300.0;
+    // ---- Auto Tune / saved values ----
+    /** Load the numbers "Shooter: Auto Tune" saved on the Control Hub (once per app launch). */
+    public static boolean USE_SAVED_TUNING = true;
+    /** Auto Tune's fake shot: cut power this long, then measure the recovery. */
+    public static double FAKE_SHOT_MS = 60;
+    /**
+     * How many balls a burst fires (FlywheelShotTuner's Y button, Auto Tune's ball test). Set it to how many
+     * you actually loaded: the code counts the speed dips, so it knows a ball is missing
+     * (misfed) instead of guessing "out of balls".
+     */
+    public static int BALLS_PER_BURST = 4;
 
-    // How many volts we are OK using. Leave this at 12.
-    public static double RELMS = 12.0;
-
-    // How much we trust the math model. Bigger = trust the encoder more.
-    public static double MODEL_STD_DEV = 30.0;
-
-    // How noisy the encoder is. Bigger = smoother speed but it reacts slower.
-    public static double MEASUREMENT_STD_DEV = 20.0;
-
-
-    // ----- Ready to shoot -----
-
-    // The flywheel is "ready" when it is this close to the target...
-    public static double READY_TOL_TPS = 20.0;
-
-    // ...for this many milliseconds in a row
-    public static double READY_TIME_MS = 60.0;
-
-
-    // ----- Limits -----
-
-    // Most volts we will ever send to the motor
-    public static double MAX_VOLTS = 12.5;
-
-    // How often to read the battery voltage (reading it is slow)
-    public static double VOLTAGE_READ_PERIOD_MS = 100.0;
+    // ---- Health checks (cut power and say why) ----
+    public static boolean HEALTH_CHECKS = true;
+    /** Above this many amps with the wheel not turning = stalled. goBILDA 5203 stall is ~9 A. */
+    public static double STALL_AMPS = 7.0;
+    /** A problem must last at least this long (or 4 time constants, if longer) before power is cut. */
+    public static double HEALTH_WINDOW_MS = 500;
 }

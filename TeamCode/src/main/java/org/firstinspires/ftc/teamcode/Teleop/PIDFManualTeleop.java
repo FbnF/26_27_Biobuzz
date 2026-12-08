@@ -18,8 +18,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.Services.LoggingService;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-import java.util.Timer;
-import java.util.TimerTask;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 @Config
 @TeleOp(name = "PIDFManualTeleop", group = "TeleOp")
@@ -78,6 +77,11 @@ public class PIDFManualTeleop extends LinearOpMode {
     private boolean lastY2 = false;
     private boolean lastX2 = false;
 
+    // Feed sequence after Y, run from the main loop (it used to use Timer threads).
+    private final ElapsedTime feedTimer = new ElapsedTime();
+    private int feedStage = 0; // 0 = not running, 1..3 = next timing to hit
+    private PIDFCoefficients sentPidf = null;
+
     @Override
     public void runOpMode() {
         Telemetry dashTelemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
@@ -87,7 +91,8 @@ public class PIDFManualTeleop extends LinearOpMode {
         try {
             launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
             launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-            launchMotor.setDirection(DcMotorSimple.Direction.REVERSE);            launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+            launchMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+            launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         } catch (Exception ignored) {
             launchMotor = null;
         }
@@ -149,16 +154,19 @@ public class PIDFManualTeleop extends LinearOpMode {
         }
     }
 
+    // Remember what each button was THIS loop, so next loop "pressed" = down now and up before.
+    // (These used to store xxxWasPressed(), which is true only on the press itself, so holding a
+    // button counted as a new press every other loop: holding dpad up kept raising the TPS.)
     private void updateButtonStates() {
         lastRightTrigger2 = gamepad2.right_trigger > 0.5;
         lastLeftTrigger2 = gamepad2.left_trigger > 0.5;
-        lastLeftBumper2 = gamepad2.leftBumperWasPressed();
-        lastDpadRight2 = gamepad2.dpadRightWasPressed();
-        lastDpadLeft2 = gamepad2.dpadLeftWasPressed();
-        lastDpadUp2 = gamepad2.dpadUpWasPressed();
-        lastDpadDown2 = gamepad2.dpadDownWasPressed();
-        lastY2 = gamepad2.yWasPressed();
-        lastX2 = gamepad2.xWasPressed();
+        lastLeftBumper2 = gamepad2.left_bumper;
+        lastDpadRight2 = gamepad2.dpad_right;
+        lastDpadLeft2 = gamepad2.dpad_left;
+        lastDpadUp2 = gamepad2.dpad_up;
+        lastDpadDown2 = gamepad2.dpad_down;
+        lastY2 = gamepad2.y;
+        lastX2 = gamepad2.x;
     }
 
     private void intakeLogic() {
@@ -197,43 +205,26 @@ public class PIDFManualTeleop extends LinearOpMode {
         boolean xPressed = gamepad2.x && !lastX2;
 
         if (yPressed) {
-            Timer timer = new Timer();
-            Timer timer2 = new Timer();
-            Timer timer3 = new Timer();
-
             shooting = true;
             if (transferMotor != null) transferMotor.setPower(0);
             intakeTPS = 0.9;
             gatePos = 0.35;
-            timer.schedule(new TimerTask() {
-                @Override
-                public void run() {
-                    //   gatePos = gatePosefst;
-                    transferMotor.setPower(transferMotorfst);
-                    intakeMotor.setPower(0.0);
-                    timer.cancel(); // Stop the timer
-                }
-            }, fst);
-            timer2.schedule(new TimerTask() {
-                @Override
-                public void run() {
-                    //  gatePos = getGatePosesnd;
-                    transferMotor.setPower(getTransferMotor2nd);
-                    timer.cancel(); // Stop the timer
-                }
-            }, snd);
-            timer3.schedule(new TimerTask() {
-                @Override
-                public void run() {
-                    //   gatePos = gatePostrd;
-                    transferMotor.setPower(getTransferMotortrd);
-                    intakeMotor.setPower(0.0);
-                    timer.cancel(); // Stop the timer
-                }
-            }, trd);
+            feedTimer.reset();
+            feedStage = 1;
             if (contServo != null) contServo.setPower(1.0);
         }
+        // Same timings and powers as the old Timer threads, but from this loop, so nothing
+        // touches the motors from another thread and nothing keeps running after STOP.
+        // (The threads also set the intake to 0, but settingPowers() put it straight back to
+        // intakeTPS every loop, so the intake effectively stayed on. That is kept as-is.)
+        if (feedStage > 0 && transferMotor != null) {
+            double t = feedTimer.milliseconds();
+            if (feedStage == 1 && t >= fst) { transferMotor.setPower(transferMotorfst); feedStage = 2; }
+            if (feedStage == 2 && t >= snd) { transferMotor.setPower(getTransferMotor2nd); feedStage = 3; }
+            if (feedStage == 3 && t >= trd) { transferMotor.setPower(getTransferMotortrd); feedStage = 0; }
+        }
         if (xPressed) {
+            feedStage = 0;
             shooting = false;
             if (transferMotor != null) transferMotor.setPower(1.0);
             intakeTPS = 0.9;
@@ -251,9 +242,13 @@ public class PIDFManualTeleop extends LinearOpMode {
         if (launchMotor != null) {
             shooterTPS = Math.min(shooterTPS, MAX_TPS_CAP);
             if (shooterTPS > 0) {
-                PIDFCoefficients pidf = new PIDFCoefficients(TUNED_P, TUNED_I, TUNED_D, TUNED_F);
-                launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-                launchMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidf);
+                // Only send PIDF when it changes (Dashboard edit). Sending mode + PIDF every loop
+                // was extra hub traffic each cycle. Mode is set once in init.
+                if (sentPidf == null || sentPidf.p != TUNED_P || sentPidf.i != TUNED_I
+                        || sentPidf.d != TUNED_D || sentPidf.f != TUNED_F) {
+                    sentPidf = new PIDFCoefficients(TUNED_P, TUNED_I, TUNED_D, TUNED_F);
+                    launchMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, sentPidf);
+                }
                 launchMotor.setVelocity(shooterTPS);
             } else {
                 launchMotor.setVelocity(0.0);
