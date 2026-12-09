@@ -34,15 +34,15 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
     private Servo gateServo;
     private CRServo contServo;
     public double shooterTPS = 1100;
-    public static double P = 25;
-    public static double I = 1;
-    public static double D = 0.2;
-    public static double F = 11.7;
+    public static double kP = 25;
+    public static double kI = 1;
+    public static double kD = 0.2;
+    public static double kF = 11.7;
 
-    private double currP = P;
-    private double currI = I;
-    private double currD = D;
-    private double currF = F;
+    private double prevP = kP;
+    private double prevI = kI;
+    private double prevD = kD;
+    private double prevF = kF;
 
 
 
@@ -56,6 +56,9 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
     public static double sndLaunchVelocity = 350;
     public static double trdLaunchVelocity = 1200;
     public static double fourthLaunchVelocity = 1750;
+    //These are at 64 inches.
+
+    // At 76 inches the shooterTPS would be 1200;
     public static double MAX_TPS = 2800;
     /** After this many ms from Y, the boost sequence ends and the target goes back to shooterTPS. */
     public static long sequenceEndMs = 900;
@@ -79,7 +82,7 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
     private double loopTime;
 
 
-    private PIDFCoefficients pidf = new PIDFCoefficients(P, I, D, F);
+    private PIDFCoefficients pidf = new PIDFCoefficients(kP, kI, kD, kF);
     //private PIDFCoefficients pidf1 = new PIDFCoefficients(P1, I1, D1, F1);
 
 
@@ -187,11 +190,11 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
         packet.put("Loop Time", loopTimer);
         FtcDashboard.getInstance().sendTelemetryPacket(packet);
         telemetry.addData("TPS", activeTPS);
-        telemetry.addData("Power", activePower);
-        telemetry.addData("P", P);
-        telemetry.addData("I", I);
-        telemetry.addData("D", D);
-        telemetry.addData("F", F);
+        telemetry.addData("Power", (activeTPS * kF) / 32767.0);
+        telemetry.addData("P", kP);
+        telemetry.addData("I", kI);
+        telemetry.addData("D", kD);
+        telemetry.addData("F", kF);
         contServo.setPower(contServoPower);
         intakeMotor.setPower(intakePower);
         transferMotor.setPower(transferPower);
@@ -312,15 +315,15 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
             activeTPS = shooterTPS;
         }
 
-        if(currP != P || currI != I || currD != D || currF != F){
-            pidf = new PIDFCoefficients(P, I, D, F);
-            currP = P; currI = I; currD = D; currF = F;
+        if(prevP != kP || prevI != kI || prevD != kD || prevF != kF){
+            pidf = new PIDFCoefficients(kP, kI, kD, kF);
+            prevP = kP; prevI = kI; prevD = kD; prevF = kF;
             launchMotor.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidf);
         }
 
 
 
-        launchMotor1.setPower((activeTPS * F) / 32767.0);
+        launchMotor1.setPower((activeTPS * kF) / 32767.0);
         launchMotor.setVelocity(activeTPS);
 
 
