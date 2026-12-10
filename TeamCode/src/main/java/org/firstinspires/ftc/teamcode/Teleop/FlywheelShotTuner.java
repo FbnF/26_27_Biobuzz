@@ -29,8 +29,8 @@ import java.io.FileWriter;
 import java.util.List;
 import java.util.Locale;
 
-// Teleop for tuning the shooter. Run "Shooter: Auto Tune" first (no balls) so the flywheel
-// numbers are measured and saved; this OpMode loads them automatically.
+// Teleop for tuning the shooter. Run "Flywheel Auto Tune (2 motors)" first and copy its numbers
+// into FlywheelConfig; this OpMode uses whatever is in FlywheelConfig.
 //
 // Shooting is done by ShooterController: each ball is fed only when the flywheel is at speed,
 // the transfer stops the moment the ball's speed dip is seen, and the next ball goes as soon as
@@ -140,7 +140,7 @@ public class FlywheelShotTuner extends LinearOpMode {
         dashTelemetry.addLine("FlywheelShotTuner ready");
         dashTelemetry.addLine("Y = shoot, X = stop, B = switch PID / state space");
         dashTelemetry.addData("Saved tuning", TunedValues.getStatus());
-        if (kV == 0) dashTelemetry.addLine("WARNING: kV is 0. Run 'Shooter: Auto Tune' first.");
+        if (kV == 0) dashTelemetry.addLine("WARNING: kV is 0. Run 'Flywheel Auto Tune (2 motors)' and put its numbers in FlywheelConfig.");
         dashTelemetry.update();
 
         finderStep = FINDER_START_STEP_TPS;
@@ -505,6 +505,7 @@ public class FlywheelShotTuner extends LinearOpMode {
         }
         String pair = flywheel.checkMotorPair();
         if (pair != null) dashTelemetry.addLine("!! " + pair);
+        dashTelemetry.addData("Encoders", flywheel.getEncoderStatus());
         if (shooter.getLastFeedProblem() != null) dashTelemetry.addLine("!! FEED: " + shooter.getLastFeedProblem());
 
         if (FlywheelConfig.USE_STATE_SPACE) {

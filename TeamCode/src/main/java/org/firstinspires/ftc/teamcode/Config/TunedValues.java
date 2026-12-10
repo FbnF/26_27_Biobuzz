@@ -34,7 +34,7 @@ public final class TunedValues {
         loaded = true;
         if (!FlywheelConfig.USE_SAVED_TUNING) { status = "USE_SAVED_TUNING is off"; return; }
         File f = new File(FILE);
-        if (!f.exists()) { status = "no saved tuning yet: run Shooter: Auto Tune"; return; }
+        if (!f.exists()) { status = "no saved tuning file (values come from FlywheelConfig)"; return; }
         Properties p = new Properties();
         try (FileReader r = new FileReader(f)) {
             p.load(r);

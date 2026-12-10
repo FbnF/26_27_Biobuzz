@@ -18,8 +18,14 @@ import java.util.Locale;
 /**
  * Flywheel motors + ONE controller + health checks.
  *
- * The two motors are geared together, so they are one mechanism: we read speed once (average of
- * both encoders, or one of them), compute volts once, and send the SAME volts to both. Two
+ * The two motors are geared together, so they are one mechanism: we read speed once, compute volts
+ * once, and send the SAME volts to both.
+ *
+ * ENCODERS: works out by itself which motors have a working encoder, like the Auto Tune does. An
+ * encoder "works" once it reads real speed; it's "missing" if it reads ~0 while the other one reads
+ * the wheel turning. Speed = average of the working ones (both: average, one: just that one). If
+ * volts go in and NEITHER counts, power is cut and the driver is told. SPEED_FROM_MOTOR = 1 or 2
+ * forces one motor instead. Two
  * separate setVelocity() loops on geared-together motors fight each other through the gears.
  *
  * We control in volts (RUN_WITHOUT_ENCODER) so a full and a tired battery shoot the same.
@@ -49,8 +55,14 @@ public class FlywheelController {
     private double loopMs = 0;
     private Double manualVolts = null; // for auto-tune only
 
+    // Encoder detection. "works" = has read real speed; "missing" = reads ~0 while the other reads the wheel turning.
+    private static final double ENC_COUNTS_TPS = 60, ENC_ZERO_TPS = 20, ENC_OTHER_MOVING_TPS = 300;
+    private final boolean[] encWorks = new boolean[2], encMissing = new boolean[2];
+    private final long[] encZeroSince = {-1, -1};
+    private long noEncoderSince = -1;
+
     public FlywheelController(HardwareMap hw) {
-        TunedValues.loadOnce(); // values saved by "Shooter: Auto Tune", if any
+        TunedValues.loadOnce(); // only if FlywheelConfig.USE_SAVED_TUNING is on (off by default)
         // Bulk reads: one hub read per loop instead of one per sensor call. Faster, steadier loop.
         for (LynxModule hub : hw.getAll(LynxModule.class)) {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
@@ -97,10 +109,16 @@ public class FlywheelController {
 
         tps1 = motor.getVelocity(); // ticks per second, at the motor
         tps2 = motor2 != null ? motor2.getVelocity() : tps1;
+        detectEncoders(now);
+        boolean use1 = encWorks[0] && !encMissing[0], use2 = motor2 != null && encWorks[1] && !encMissing[1];
         switch (motor2 == null ? 1 : SPEED_FROM_MOTOR) {
             case 1: measuredTps = tps1; break;
             case 2: measuredTps = tps2; break;
-            default: measuredTps = 0.5 * (tps1 + tps2); // averaging halves encoder noise
+            default:
+                if (use1 && use2) measuredTps = 0.5 * (tps1 + tps2); // averaging halves encoder noise
+                else if (use1) measuredTps = tps1;
+                else if (use2) measuredTps = tps2;
+                else measuredTps = Math.abs(tps1) >= Math.abs(tps2) ? tps1 : tps2; // not sure yet: the one that moves
         }
 
         // Smoothed (~0.1 s) volts and speed for the model checks, so P-term jitter can't reset them.
@@ -121,6 +139,49 @@ public class FlywheelController {
         boolean inBand = fault == null && targetTps > 0 && Math.abs(targetTps - getTps()) < READY_TOLERANCE_TPS;
         if (!inBand) readySinceNanos = -1;
         else if (readySinceNanos < 0) readySinceNanos = now;
+    }
+
+    /** Which encoders count? Also cuts power if volts go in and neither one does. */
+    private void detectEncoders(long now) {
+        double[] t = {Math.abs(tps1), motor2 != null ? Math.abs(tps2) : 0};
+        int n = motor2 != null ? 2 : 1;
+        for (int i = 0; i < n; i++) {
+            if (t[i] > ENC_COUNTS_TPS) { encWorks[i] = true; encMissing[i] = false; encZeroSince[i] = -1; continue; }
+            // The other encoder sees the wheel turning but this one reads ~0 for 0.3 s: this one is missing.
+            boolean otherMoving = n == 2 && t[1 - i] > ENC_OTHER_MOVING_TPS;
+            if (otherMoving && t[i] < ENC_ZERO_TPS) {
+                if (encZeroSince[i] < 0) encZeroSince[i] = now;
+                if (now - encZeroSince[i] > 300_000_000L) encMissing[i] = true;
+            } else {
+                encZeroSince[i] = -1;
+            }
+        }
+        // Neither encoder has ever counted, but real volts have gone in for a second.
+        boolean anyWorks = encWorks[0] || (n == 2 && encWorks[1]);
+        if (!anyWorks && fault == null && Math.abs(smoothVolts) > 3.0) {
+            if (noEncoderSince < 0) noEncoderSince = now;
+            if (now - noEncoderSince > 1_000_000_000L) {
+                fault = String.format(Locale.US, "NO SPEED READING: %.1f V went in but %s. "
+                        + "Plug an encoder cable into the encoder port with the SAME number as that motor's port, "
+                        + "or the wheel is jammed.", Math.abs(smoothVolts),
+                        n == 2 ? "neither flywheel encoder counts" : "the flywheel encoder doesn't count");
+                pendingProblem = null;
+            }
+        } else {
+            noEncoderSince = -1;
+        }
+    }
+
+    /** For the driver: which encoders the speed comes from. */
+    public String getEncoderStatus() {
+        if (motor2 == null) return encWorks[0] ? FLYWHEEL_MOTOR + " OK" : "not checked yet (spin the flywheel)";
+        if (SPEED_FROM_MOTOR == 1 || SPEED_FROM_MOTOR == 2)
+            return "forced to " + (SPEED_FROM_MOTOR == 1 ? FLYWHEEL_MOTOR : FLYWHEEL_MOTOR_2) + " (SPEED_FROM_MOTOR)";
+        boolean ok1 = encWorks[0] && !encMissing[0], ok2 = encWorks[1] && !encMissing[1];
+        if (ok1 && ok2) return "both OK, using the average";
+        if (ok1) return "using " + FLYWHEEL_MOTOR + (encMissing[1] ? " (" + FLYWHEEL_MOTOR_2 + " has no encoder)" : " (checking " + FLYWHEEL_MOTOR_2 + ")");
+        if (ok2) return "using " + FLYWHEEL_MOTOR_2 + (encMissing[0] ? " (" + FLYWHEEL_MOTOR + " has no encoder)" : " (checking " + FLYWHEEL_MOTOR + ")");
+        return "not checked yet (spin the flywheel)";
     }
 
     /** Does the wheel do what the volts say it should? Uses LAST loop's volts (what it's responding to). */
@@ -174,7 +235,7 @@ public class FlywheelController {
     public String getFault() { return fault; }
     /** A problem that is happening right now but hasn't lasted long enough to cut power. */
     public String getPendingProblem() { return pendingProblem; }
-    public void clearFault() { fault = null; problemSinceNanos = -1; pendingProblem = null; }
+    public void clearFault() { fault = null; problemSinceNanos = -1; pendingProblem = null; noEncoderSince = -1; }
 
     public double getTargetTps() { return targetTps; }
     /** Filtered/estimated wheel TPS. Use this one. */
@@ -195,6 +256,7 @@ public class FlywheelController {
     public String checkMotorPair() {
         // Comparing encoders only makes sense when both are plugged in and used.
         if (motor2 == null || SPEED_FROM_MOTOR != 0 || Math.abs(tps1) + Math.abs(tps2) < 200) return null;
+        if (!encWorks[0] || !encWorks[1] || encMissing[0] || encMissing[1]) return null; // only one encoder
         if (tps1 * tps2 < 0) return "Encoders read opposite signs: flip FLYWHEEL_2_REVERSED";
         if (tps1 < 0 && tps2 < 0) return "Both encoders negative: flip BOTH direction flags";
         double ratio = Math.min(tps1, tps2) / Math.max(tps1, tps2);

@@ -7,9 +7,12 @@ import com.acmerobotics.dashboard.config.Config;
  * How it all works, and the tuning steps: Config/FLYWHEEL_README.md.
  *
  * Tuning (the robot does most of it):
- *   1. Run "Shooter: Auto Tune" (Testing/FlywheelAutoTune) with NO balls. It measures kS, kV,
- *      kA, noise and kP and SAVES them on the Control Hub. They load automatically, so the
- *      zeros below are only used until the first Auto Tune.
+ *   1. Run "Flywheel Auto Tune (2 motors)" (Config/FlywheelAutoTuneDual). Copy its results
+ *      into the fields below, IN THIS FILE (Dashboard edits are lost on restart):
+ *        g.kS / g.kV / g.kA  -> kS / kV / kA
+ *        g.lqrEffort         -> LQR_VOLT_EFFORT,  g.tolerance -> LQR_TPS_TOLERANCE
+ *        g.noise             -> KALMAN_SENSOR_STDDEV and KALMAN_MODEL_STDDEV,  and USE_STATE_SPACE = true
+ *        (g.encoderWorks: nothing to copy, the encoders are detected automatically)
  *   2. Run "FlywheelShotTuner" to find the speed for each distance (UNDER / IN / OVER).
  *
  * UNITS: flywheel speed is TPS (encoder ticks per second, same as launchMotor.getVelocity()
@@ -25,15 +28,15 @@ public class FlywheelConfig {
     /**
      * Second flywheel motor, geared to the first. Set to "" for a single motor.
      * On this robot both motors run FORWARD (same flag), matching ManualTeleopTuningMasterSlave.
-     * Run "Shooter: Auto Tune": it checks this at 2 V before going any faster, and stops with
-     * MOTORS FIGHTING if it's wrong. If both encoders read negative, flip BOTH flags.
+     * "Flywheel Auto Tune (2 motors)" powers each motor alone first and says if they fight.
+     * If both encoders read negative, flip BOTH flags.
      */
     public static String FLYWHEEL_MOTOR_2 = "launchMotor1";
     public static boolean FLYWHEEL_2_REVERSED = false;
     /**
-     * Which encoder to read speed from: 0 = average both (needs BOTH encoder cables plugged in),
-     * 1 or 2 = only that motor. If only one motor has its encoder cable, set this to that motor.
-     * With one encoder, the encoder-agreement check is skipped; the 2 V "did it move" check still runs.
+     * Which encoder to read speed from. 0 = AUTOMATIC: works out which motors have an encoder
+     * (one or both) and uses those; if neither counts, power is cut and the driver is told.
+     * 1 or 2 = force that motor only. Leave it at 0.
      */
     public static int SPEED_FROM_MOTOR = 0;
     public static String TRANSFER_MOTOR = "transferMotor";
@@ -42,7 +45,7 @@ public class FlywheelConfig {
     public static String GATE_SERVO = "gateServo";
     public static String INTAKE_MOTOR = "intakeMotor";
 
-    // ---- Feedforward: volts = kS + kV*tps (+ kA*tps/s). Measured and saved by "Shooter: Auto Tune" ----
+    // ---- Feedforward: volts = kS + kV*tps (+ kA*tps/s). Copy from "Flywheel Auto Tune (2 motors)" ----
     /** Volts needed just to get the wheel turning (friction). */
     public static double kS = 0.0;
     /** Volts per TPS at steady speed (TPS at the MOTOR). For 6000 rpm goBILDAs (2800 TPS free) expect ~0.004. */
@@ -130,8 +133,11 @@ public class FlywheelConfig {
     public static double MAX_TPS = 2800;
 
     // ---- Auto Tune / saved values ----
-    /** Load the numbers "Shooter: Auto Tune" saved on the Control Hub (once per app launch). */
-    public static boolean USE_SAVED_TUNING = true;
+    /**
+     * Load numbers saved on the Control Hub by the old "Shooter: Auto Tune" (removed). Off, so a
+     * leftover file can't override the values typed in above.
+     */
+    public static boolean USE_SAVED_TUNING = false;
     /** Auto Tune's fake shot: cut power this long, then measure the recovery. */
     public static double FAKE_SHOT_MS = 60;
     /**

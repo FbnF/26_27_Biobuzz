@@ -27,7 +27,7 @@ public class ShooterTrace {
     private static final String HEADER =
             "t_s,wall_clock,stage,event,target_tps,raw_tps,motor1_tps,motor2_tps,est_tps," +
             "applied_v,battery_v,motor1_amps,motor2_amps,loop_ms,ready,shooter_state," +
-            "transfer_amps,feed_problem,pending_problem,fault,kS,kV,kA,kP,state_space";
+            "transfer_amps,feed_problem,pending_problem,fault,kS,kV,kA,kP,state_space,encoders";
 
     private BufferedWriter out;
     private final String path;
@@ -84,7 +84,8 @@ public class ShooterTrace {
              .append(csv(fw.getPendingProblem())).append(',')
              .append(csv(fw.getFault())).append(',')
              .append(String.format(Locale.US, "%.4f,%.6f,%.6f,%.5f", kS, kV, kA, kP)).append(',')
-             .append(USE_STATE_SPACE ? 1 : 0)
+             .append(USE_STATE_SPACE ? 1 : 0).append(',')
+             .append(csv(fw.getEncoderStatus()))
              .append('\n');
             out.write(r.toString());
             pendingEvent = "";

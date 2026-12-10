@@ -5,16 +5,18 @@ Where things are:
 | File | What it is |
 |---|---|
 | `Config/FlywheelConfig.java` | **Every** flywheel and feed setting (Dashboard-editable) |
-| `Config/TunedValues.java` | Saves/loads what Auto Tune measured, on the Control Hub |
+| `Config/TunedValues.java` | Log folder location; can load an old saved-tuning file (off by default) |
 | `Services/FlywheelController.java` | The two flywheel motors, one controller, health checks |
 | `Services/ShooterController.java` | Flywheel + transfer + contServo + gate: shot spacing and misfeeds |
 | `Services/FeedforwardVelocityController.java` | kS + kV + kP controller (the default) |
 | `Services/StateSpaceVelocityController.java` | Optional Kalman + LQR controller |
 | `Services/ShotRecord.java`, `Services/ShooterTrace.java` | Per-ball and per-loop logs |
-| `Testing/FlywheelAutoTune.java` | OpMode **"Shooter: Auto Tune"**: the robot tunes itself |
+| `Config/FlywheelAutoTuneDual.java` | OpMode **"Flywheel Auto Tune (2 motors)"**: the robot tunes itself (use this one) |
+| `Config/FlywheelAutoTune.java` | OpMode **"Flywheel Auto Tune (1 motor)"**: same, for a one-motor flywheel |
+| `tools/flywheel-plots/` | Live graph and saved plots of the tuner's log (Mac `.command`, Windows `.bat`), plus the tuner's own README |
 | `Teleop/FlywheelShotTuner.java` | OpMode **"FlywheelShotTuner"**: driving, shooting practice, speed finder |
 
-This replaced the earlier FlywheelCharacterization / FlywheelKpTest OpModes: Auto Tune does both.
+This replaced the earlier FlywheelCharacterization / FlywheelKpTest OpModes and the first "Shooter: Auto Tune".
 
 ## What we found in the current code
 
@@ -50,24 +52,27 @@ These explain much of the "we keep tuning and it doesn't help" problem:
 The robot measures and tunes everything it can on its own. People only do what the robot can't know: whether a shot went in.
 
 **0. Setup (5 minutes, once).** In `FlywheelConfig`, check the motor/servo names, directions and gate positions.
-- Both flywheel motors run FORWARD (both flags `false`), matching `ManualTeleopTuningMasterSlave`. Auto Tune checks this at 2 V first.
-- Default speed = average of both encoders. If only one motor has its encoder cable plugged in, set `SPEED_FROM_MOTOR` to that motor (1 or 2).
+- Both flywheel motors run FORWARD (both flags `false`), matching `ManualTeleopTuningMasterSlave`. Auto Tune checks this first.
+- Encoders are found automatically (`SPEED_FROM_MOTOR = 0`): one encoder on either motor is normal, both is fine too. The screen's **Encoders** line says which one is used. If neither counts, power is cut with **NO SPEED READING**.
 
-**1. Run "Shooter: Auto Tune" (about 90 seconds, NO balls, hands clear).** It does, by itself:
-1. **Transfer current with no balls** → sets `TRANSFER_STUCK_AMPS` (used to recognize a jam).
-2. **Direction check at 2 V.** Stops if the motors fight (high current, no motion) or there's no encoder signal (low current, no reading).
-3. **Motor model.** 21 voltage steps from 1 to 11 V → least-squares fit of kS and kV (prints R²), then 4 step tests → kA (prints how well they agree).
-4. **Noise.** Holds the target on feedforward alone → sets `READY_TOLERANCE_TPS` and `KALMAN_SENSOR_STDDEV`, and checks feedforward lands within 5%.
-5. **kP search.** For each of 10 kP values it cuts power for 60 ms (a fake shot) and times how fast the wheel is ready again. It picks the fastest kP that doesn't overshoot or make the voltage jitter, then re-checks it 3 times.
-6. **State space.** Runs the same fake shot for comparison.
+**1. Run "Flywheel Auto Tune (2 motors)"** (`Config/FlywheelAutoTuneDual.java`, about 2 minutes, hands clear). Settings are in Dashboard → Config → **FlywheelAutoTuneDual** (change them before INIT). It does, by itself:
+1. **Matches the motors:** powers each one alone, checks they push the same way and which encoders count. One dead encoder is fine: it says so and uses the other.
+2. **Motor model:** holds 2 V, 3 V, … and fits kS and kV, plus encoder noise. Then step tests → kA.
+3. **Real-ball calibration:** when the screen says **FEED BALL**, feed 3 balls. It sizes the fake shot to match them.
+4. **Built-in PIDF** (skipped if an encoder is dead) and **state space**, each tried against fake shots.
+5. **Results screen:** write down the `g.…` lines, then press A to shoot and compare on real balls.
 
-Then it **saves** everything to the Control Hub. Every shooter OpMode loads the saved values automatically; nobody copies numbers. Each run is also added to `shooter_tuning_history.csv`, so a kV that creeps up over the season means something is wearing.
+To watch it live and save graphs, plug the robot in by USB and double-click `tools/flywheel-plots/Flywheel Plots.command` (Mac) or `Flywheel Plots.bat` (Windows). Full steps: `tools/flywheel-plots/README.md`.
 
-**2. Part 2 of Auto Tune: real balls (2 minutes).** When it asks, load `BALLS_PER_BURST` balls (4 by default; change it on Dashboard) and press **A** to fire a burst; repeat 2–3 times, then press **B**.
-- It measures each ball's real speed drop and sets `SHOT_DIP_TPS` to 40% of the typical drop.
-- If a ball slowed the wheel but wasn't counted, it lowers the threshold and asks you to fire again. If a ball didn't slow the wheel at all, that's a real misfeed, not a threshold problem, and it says so.
-- It reports **feed reliability**: the share of balls that went in on the first push.
-- It reports how much the speed at feed varied per burst. That should be under the ready tolerance.
+**2. Copy the results into `Config/FlywheelConfig.java`** (in the code, not just Dashboard: Dashboard edits are lost on restart):
+
+| Results screen | FlywheelConfig |
+|---|---|
+| `g.kS`, `g.kV`, `g.kA` | `kS`, `kV`, `kA` |
+| `g.lqrEffort` | `LQR_VOLT_EFFORT` |
+| `g.tolerance` | `LQR_TPS_TOLERANCE` |
+| `g.noise` | `KALMAN_SENSOR_STDDEV` and `KALMAN_MODEL_STDDEV` |
+| | `USE_STATE_SPACE = true` |
 
 **3. Find the scoring speeds (practice time; the only step that needs people).** Run **FlywheelShotTuner** (all on gamepad 2; gamepad 1 drives).
 - Measure the distance with a tape and set it with **D-pad left/right**. Press **Y** to fire a volley.
@@ -75,7 +80,7 @@ Then it **saves** everything to the Control Hub. Every shooter OpMode loads the 
 - Repeat at 3–4 distances and rebuild `TPS_AT_DIST` in `ShooterConfig` (it should rise smoothly).
 - The answers also go in the shot log next to each ball's speed data.
 
-**4. Rerun Auto Tune** after any mechanical change (new wheel, belt, gear, added weight) or if FlywheelShotTuner shows a fault.
+**4. Rerun Auto Tune and copy the numbers again** after any mechanical change (new wheel, belt, gear, added weight) or if FlywheelShotTuner shows a fault.
 
 **Health checks (always on).** The model says what speed a voltage should give, so the code can tell when the wheel disagrees. If a problem lasts longer than spin-up should take, it **cuts power** and says why. Press **right bumper** (gamepad 2) in FlywheelShotTuner to clear it after fixing.
 
@@ -83,6 +88,7 @@ Then it **saves** everything to the Control Hub. Every shooter OpMode loads the 
 |---|---|
 | STALLED | High current and no motion: jam, or motors fighting. |
 | MOTORS FIGHTING | The two encoders read opposite signs: flip `FLYWHEEL_2_REVERSED`. |
+| NO SPEED READING | Over 3 V went in for a second but neither flywheel encoder has ever counted: no encoder cable in the matching encoder port, or the wheel is jammed. |
 | NO ENCODER SIGNAL | Volts applied, encoder reads ~0, current is low: cable unplugged or wrong `SPEED_FROM_MOTOR`. |
 | NOT SPINNING UP | Volts applied, no speed, current is high: jam or rubbing. |
 | TOO FAST FOR THE VOLTAGE | Holds speed with far fewer volts than the model needs: belt slipped or off, or the flywheel is loose on its shaft. |
@@ -95,7 +101,7 @@ The code controls spacing with the **transfer motor and `contServo` only**: not 
 
 - **Ball 1** waits for the full READY check (within `READY_TOLERANCE_TPS` for `READY_SETTLE_MS`). The wheel is usually spun up while driving, so this is instant.
 - The transfer pushes. The moment the speed dip shows the ball is in the wheel, the transfer **stops** (BRAKE, so the next ball doesn't creep in).
-- As soon as the wheel is back within **`BURST_TOLERANCE_TPS`** (50 by default) the transfer pushes the next ball. There's no settle wait. With Auto Tune's kP that's about 0.1 s.
+- As soon as the wheel is back within **`BURST_TOLERANCE_TPS`** (50 by default) the transfer pushes the next ball. There's no settle wait. With tuned gains that's about 0.1 s.
 
 Simulated 4-ball bursts (Java, the real Shooter code, wheel model from the motor fits):
 
@@ -145,16 +151,15 @@ While `shooter.isBusy()` is true, the shooter controls `transferMotor`, `contSer
 
 ## Logs for debugging
 
-Everything goes to `/sdcard/FIRST/shooter_logs/` on the Control Hub. Copy the folder off over USB, or `adb pull /sdcard/FIRST/shooter_logs`.
+FlywheelShotTuner's logs go to `/sdcard/FIRST/shooter_logs/` on the Control Hub. Copy the folder off over USB, or `adb pull /sdcard/FIRST/shooter_logs`.
+
+The Auto Tune writes `/sdcard/FIRST/flywheel_log.csv` (one row per speed reading, **replaced every run**) and adds its results to `/sdcard/FIRST/flywheel_autotune.txt`. `tools/flywheel-plots/` (Mac or Windows) pulls both and saves graphs on the Desktop, one folder per run.
 
 | File | From | Contents |
 |---|---|---|
-| `trace_autotune_<date-time>.csv`, `trace_tuner_<date-time>.csv` | Auto Tune, FlywheelShotTuner | **One row per loop**: target, raw and per-motor speed, volts, battery, motor current, loop time, shooter state, problems, and the gains in use. The `event` column has button presses, shots, faults and every report line. Saved every 0.5 s, so a crash loses at most half a second. `wall_clock` is the hub's clock, to line it up with videos. |
-| `autotune_<time>.txt` | Auto Tune | The report shown on screen, every saved value, and the stack trace if the code crashed. |
-| `characterization_<time>.csv` | Auto Tune | Speed vs. volts for each voltage step. |
+| `trace_tuner_<date-time>.csv` | FlywheelShotTuner | **One row per loop**: target, raw and per-motor speed, volts, battery, motor current, loop time, shooter state, problems, and the gains in use. The `event` column has button presses, shots, faults and every report line. Saved every 0.5 s, so a crash loses at most half a second. `wall_clock` is the hub's clock, to line it up with videos. |
 | `shots_<time>.csv` | FlywheelShotTuner | One row per ball (with under/in/over and distance), rewritten after every shot and answer. |
-| `shooter_tuning_history.csv` | Auto Tune | One row per run, to spot drift over the season. |
 
-## State space (optional, after steps 1–4 work)
+## State space
 
-Set `USE_STATE_SPACE = true`. It replaces the low-pass filter with a **Kalman filter**, which estimates speed from the model plus the noisy 28-count encoder. It replaces hand-picked kP with an **LQR** gain, which FlywheelShotTuner prints next to kP. It needs kA from step 1. Compare it with the simple controller on the graph and in the logs. It recovers faster, but it can't fix mechanical scatter.
+Step 2 turns this on (`USE_STATE_SPACE = true`), because state space is what Auto Tune tunes. It replaces the low-pass filter with a **Kalman filter**, which estimates speed from the model plus the noisy 28-count encoder. It replaces hand-picked kP with an **LQR** gain, which FlywheelShotTuner prints next to kP. It needs kA from step 1. Compare it with the simple controller on the graph and in the logs. It recovers faster, but it can't fix mechanical scatter.
