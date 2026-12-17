@@ -39,11 +39,17 @@ public class FlywheelConfig {
      * 1 or 2 = force that motor only. Leave it at 0.
      */
     public static int SPEED_FROM_MOTOR = 0;
-    public static String TRANSFER_MOTOR = "transferMotor";
+    /*
+     * Ball path: intakeMotor (intake AND transfer stage 1) -> contServo (stage 2, pushes the ball
+     * to the shooter) -> gateServo -> flywheel. There is no transfer motor any more.
+     */
+    public static String INTAKE_MOTOR = "intakeMotor";
+    /** Positive power must pull balls IN. */
+    public static boolean INTAKE_REVERSED = false;
+    /** Stage-2 feed: a continuous-rotation servo. Positive CR_SERVO_FEED_POWER must push toward the wheel. */
     public static String FEED_CR_SERVO = "contServo";
     public static boolean FEED_CR_SERVO_REVERSED = true;
     public static String GATE_SERVO = "gateServo";
-    public static String INTAKE_MOTOR = "intakeMotor";
 
     // ---- Feedforward: volts = kS + kV*tps (+ kA*tps/s). Copy from "Flywheel Auto Tune (2 motors)" ----
     /** Volts needed just to get the wheel turning (friction). */
@@ -90,18 +96,20 @@ public class FlywheelConfig {
      */
     public static double SHOT_DIP_TPS = 40;
 
-    // ---- Misfeeds (transfer spins but the ball doesn't reach the wheel) ----
+    // ---- Misfeeds (the feed runs but the ball doesn't reach the wheel) ----
     /** Push for this long; no speed dip by then = this push failed. */
     public static double FEED_ATTEMPT_MS = 600;
     /** After a failed push: back up briefly to re-seat the ball, then push again, this many times. */
     public static int FEED_RETRIES = 2;
     public static double UNJAM_MS = 150;
-    public static double TRANSFER_UNJAM_POWER = -0.6;
+    /** While backing up: intake motor power (negative = out) and how hard the feed servo reverses (0..1). */
+    public static double INTAKE_UNJAM_POWER = -0.6;
+    public static double CR_SERVO_UNJAM_POWER = 0.6;
     /**
-     * Transfer current above this during a failed push = JAMMED (pushing against something).
-     * Auto Tune sets it from the transfer's current with no balls.
+     * Intake motor current above this during a failed push = JAMMED (pushing against something).
+     * Check it: run the intake with no balls and look at intake_amps in the trace; set this ~1 A above.
      */
-    public static double TRANSFER_STUCK_AMPS = 2.5;
+    public static double INTAKE_STUCK_AMPS = 2.5;
     /**
      * OPTIONAL distance sensor looking at the last ball spot before the wheel (config name).
      * "" = no sensor. With one, the code knows "out of balls" from "ball stuck" for certain.
@@ -110,19 +118,17 @@ public class FlywheelConfig {
     /** Closer than this = a ball is at the handoff. Check the value on telemetry with and without a ball. */
     public static double HANDOFF_BALL_MM = 60;
 
-    /** Feed powers while pushing a ball into the wheel (PIDFManualTeleop used 1.0 for both). */
-    public static double TRANSFER_FEED_POWER = 1.0;
+    /** Powers while pushing a ball into the wheel: intake motor (stage 1) and feed servo (stage 2). */
+    public static double INTAKE_FEED_POWER = 1.0;
     public static double CR_SERVO_FEED_POWER = 1.0;
     /**
-     * What the transfer does BETWEEN balls. 0 = stop. If balls still creep into the wheel while
-     * stopped, try a small negative value to pull the next ball back, or set CLOSE_GATE_BETWEEN_BALLS.
+     * What they do BETWEEN balls. 0 = stop (the intake motor brakes). If balls still creep into the
+     * wheel, try a small negative CR_SERVO_HOLD_POWER to pull the next ball back, or set
+     * CLOSE_GATE_BETWEEN_BALLS. If the next ball doesn't come up fast enough, raise INTAKE_HOLD_POWER.
      */
-    public static double TRANSFER_HOLD_POWER = 0.0;
+    public static double INTAKE_HOLD_POWER = 0.0;
     public static double CR_SERVO_HOLD_POWER = 0.0;
     public static boolean CLOSE_GATE_BETWEEN_BALLS = false;
-
-    /** Intake power while a burst is firing (FlywheelShotTuner), to keep balls moving up. */
-    public static double INTAKE_WHILE_SHOOTING = 0.9;
 
     public static double GATE_OPEN = 0.35;
     public static double GATE_CLOSED = 0.11;

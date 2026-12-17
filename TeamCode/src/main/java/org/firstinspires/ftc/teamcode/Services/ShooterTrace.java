@@ -27,7 +27,7 @@ public class ShooterTrace {
     private static final String HEADER =
             "t_s,wall_clock,stage,event,target_tps,raw_tps,motor1_tps,motor2_tps,est_tps," +
             "applied_v,battery_v,motor1_amps,motor2_amps,loop_ms,ready,shooter_state," +
-            "transfer_amps,feed_problem,pending_problem,fault,kS,kV,kA,kP,state_space,encoders";
+            "intake_amps,feed_problem,pending_problem,fault,kS,kV,kA,kP,state_space,encoders";
 
     private BufferedWriter out;
     private final String path;
@@ -79,7 +79,7 @@ public class ShooterTrace {
              .append(String.format(Locale.US, "%.2f", fw.getLoopMs())).append(',')
              .append(fw.isReady() ? 1 : 0).append(',')
              .append(shooter.getState()).append(',')
-             .append(String.format(Locale.US, "%.2f", shooter.getTransferAmps())).append(',')
+             .append(String.format(Locale.US, "%.2f", shooter.getIntakeAmps())).append(',')
              .append(csv(shooter.getLastFeedProblem())).append(',')
              .append(csv(fw.getPendingProblem())).append(',')
              .append(csv(fw.getFault())).append(',')

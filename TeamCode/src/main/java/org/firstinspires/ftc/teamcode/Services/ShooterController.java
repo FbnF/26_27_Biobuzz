@@ -18,17 +18,20 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Flywheel + feed (transferMotor + contServo) + gate, with closed-loop shot spacing and
- * misfeed handling.
+ * Flywheel + feed + gate, with closed-loop shot spacing and misfeed handling.
+ *
+ * Ball path:  intakeMotor (intake AND transfer stage 1)  ->  feed servo (contServo, stage 2,
+ *             pushes the ball to the shooter)  ->  gate servo  ->  flywheel (2 motors).
+ * While a burst is firing this class runs the intake motor too; leave it alone during isBusy().
  *
  * For each ball:  wait until wheel is READY -> feed -> see the speed DIP (ball left)
  *                 -> stop feed -> wait until READY again -> next ball.
  *
- * MISFEEDS: the transfer can spin without moving the ball (slipping) or jam on it. If no shot
+ * MISFEEDS: the feed can spin without moving the ball (slipping) or jam on it. If no shot
  * is seen within FEED_ATTEMPT_MS, we reverse briefly (UNJAM_MS) to re-seat the ball and push
  * again, up to FEED_RETRIES times. Then we give up on the burst and say why:
  *   - with a handoff sensor: ball there but not fed = STUCK/SLIPPING; no ball = OUT OF BALLS.
- *   - without one: transfer current high = JAMMED; low = out of balls OR slipping (can't tell).
+ *   - without one: intake motor current high = JAMMED; low = out of balls OR slipping (can't tell).
  * Every retry and failure is counted and logged, so feed reliability is visible in the data.
  *
  * Non-blocking: call update() once every loop (TeleOp or Auto). No Timer threads.
@@ -37,7 +40,7 @@ public class ShooterController {
     public enum State { IDLE, SPINNING, WAIT_READY, FEEDING, UNJAM, RECOVERING }
 
     public final FlywheelController flywheel;
-    private final DcMotorEx transfer;
+    private final DcMotorEx intake;   // intake + transfer stage 1
     private final CRServo feedServo;
     private final Servo gate;
     private final DistanceSensor handoff; // null if HANDOFF_SENSOR is ""
@@ -46,7 +49,7 @@ public class ShooterController {
     private int ballsRemaining = 0, ballInBurst = 0, burstCount = 0;
     private int attempt = 0, lowSamples = 0;
     private long stateStartNanos = System.nanoTime(), ballStartNanos = 0, lastAmpsNanos = 0;
-    private double ampsSum = 0, transferAmps = 0;
+    private double ampsSum = 0, intakeAmps = 0;
     private int ampsN = 0;
     private ShotRecord current;
     private String lastFeedProblem = null;
@@ -56,8 +59,9 @@ public class ShooterController {
 
     public ShooterController(HardwareMap hw) {
         flywheel = new FlywheelController(hw);
-        transfer = hw.get(DcMotorEx.class, TRANSFER_MOTOR);
-        transfer.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE); // stop the next ball crisply between shots
+        intake = hw.get(DcMotorEx.class, INTAKE_MOTOR);
+        intake.setDirection(INTAKE_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
+        intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE); // stop the next ball crisply between shots
         feedServo = hw.get(CRServo.class, FEED_CR_SERVO);
         feedServo.setDirection(FEED_CR_SERVO_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
         gate = hw.get(Servo.class, GATE_SERVO);
@@ -105,7 +109,7 @@ public class ShooterController {
         switch (state) {
             case IDLE:
             case SPINNING:
-                break; // feed is left alone so intake code can use the transfer
+                break; // intake and feed servo are left alone so intake code can use them
 
             case WAIT_READY:
                 feedHold();
@@ -125,7 +129,7 @@ public class ShooterController {
 
             case FEEDING:
                 feedOn();
-                sampleTransferAmps();
+                sampleIntakeAmps();
                 if (dipSeen()) {
                     shotLeft();
                 } else if (msInState() > FEED_ATTEMPT_MS) {
@@ -135,8 +139,8 @@ public class ShooterController {
 
             case UNJAM:
                 if (dipSeen()) { shotLeft(); break; } // the ball went in just as the push timed out
-                transfer.setPower(TRANSFER_UNJAM_POWER);
-                feedServo.setPower(-Math.signum(CR_SERVO_FEED_POWER) * Math.abs(TRANSFER_UNJAM_POWER));
+                intake.setPower(INTAKE_UNJAM_POWER);
+                feedServo.setPower(-Math.signum(CR_SERVO_FEED_POWER) * Math.abs(CR_SERVO_UNJAM_POWER));
                 if (msInState() > UNJAM_MS) setState(State.WAIT_READY); // then push again
                 break;
 
@@ -205,9 +209,9 @@ public class ShooterController {
         }
         // Gave up on this ball.
         String why;
-        if (Boolean.TRUE.equals(ballThere)) why = "STUCK: a ball is at the handoff but the transfer can't push it in (slipping or not enough push).";
-        else if (amps > TRANSFER_STUCK_AMPS) why = f("JAMMED: transfer pulling %.1f A but no ball reached the wheel.", amps);
-        else why = f("MISFEED: ball %d of %d never reached the wheel. If %d were loaded, the transfer is slipping on it or it's stuck. (If fewer were loaded, lower BALLS_PER_BURST.)",
+        if (Boolean.TRUE.equals(ballThere)) why = "STUCK: a ball is at the handoff but the feed servo can't push it in (slipping or not enough push).";
+        else if (amps > INTAKE_STUCK_AMPS) why = f("JAMMED: intake motor pulling %.1f A but no ball reached the wheel.", amps);
+        else why = f("MISFEED: ball %d of %d never reached the wheel. If %d were loaded, the intake or feed servo is slipping on it or it's stuck. (If fewer were loaded, lower BALLS_PER_BURST.)",
                 ballInBurst, asked, asked);
         lastFeedProblem = f("%s Fed %d of %d; tried the last one %d times.", why, fed, asked, attempt + 1);
         current.feedAttempts = attempt + 1;
@@ -224,28 +228,28 @@ public class ShooterController {
         return handoff.getDistance(DistanceUnit.MM) < HANDOFF_BALL_MM;
     }
 
-    private void sampleTransferAmps() {
+    private void sampleIntakeAmps() {
         long now = System.nanoTime();
         if (now - lastAmpsNanos > 100_000_000L) { // current is a slow read; 10x/second is plenty
             lastAmpsNanos = now;
-            transferAmps = transfer.getCurrent(CurrentUnit.AMPS);
-            ampsSum += transferAmps;
+            intakeAmps = intake.getCurrent(CurrentUnit.AMPS);
+            ampsSum += intakeAmps;
             ampsN++;
         }
     }
 
     private void feedOn() {
-        transfer.setPower(TRANSFER_FEED_POWER);
+        intake.setPower(INTAKE_FEED_POWER);
         feedServo.setPower(CR_SERVO_FEED_POWER);
     }
 
     private void feedHold() {
-        transfer.setPower(TRANSFER_HOLD_POWER);
+        intake.setPower(INTAKE_HOLD_POWER);
         feedServo.setPower(CR_SERVO_HOLD_POWER);
     }
 
     private void feedOff() {
-        transfer.setPower(0);
+        intake.setPower(0);
         feedServo.setPower(0);
     }
 
@@ -267,12 +271,6 @@ public class ShooterController {
         setState(State.SPINNING); // keep the wheel spinning for the next burst
     }
 
-    /** Auto Tune: run the transfer with no balls and read its free-running current. */
-    public double runFeedAndReadAmps() {
-        transfer.setPower(TRANSFER_FEED_POWER);
-        return transfer.getCurrent(CurrentUnit.AMPS);
-    }
-    public void stopFeedForTest() { feedOff(); }
 
     private void setState(State s) { state = s; stateStartNanos = System.nanoTime(); }
     private double msInState() { return (System.nanoTime() - stateStartNanos) / 1e6; }
@@ -291,5 +289,6 @@ public class ShooterController {
     public int getTotalRetries() { return totalRetries; }
     /** Fraction of shot balls that went in on the first push (feed reliability). */
     public double getFirstTryRate() { return shots.isEmpty() ? Double.NaN : (double) firstTryBalls / shots.size(); }
-    public double getTransferAmps() { return transferAmps; }
+    /** Intake motor current while pushing a ball (it's transfer stage 1). */
+    public double getIntakeAmps() { return intakeAmps; }
 }

@@ -7,7 +7,7 @@ Where things are:
 | `Config/FlywheelConfig.java` | **Every** flywheel and feed setting (Dashboard-editable) |
 | `Config/TunedValues.java` | Log folder location; can load an old saved-tuning file (off by default) |
 | `Services/FlywheelController.java` | The two flywheel motors, one controller, health checks |
-| `Services/ShooterController.java` | Flywheel + transfer + contServo + gate: shot spacing and misfeeds |
+| `Services/ShooterController.java` | Flywheel + intake motor (stage 1) + contServo (stage 2) + gate: shot spacing and misfeeds |
 | `Services/FeedforwardVelocityController.java` | kS + kV + kP controller (the default) |
 | `Services/StateSpaceVelocityController.java` | Optional Kalman + LQR controller |
 | `Services/ShotRecord.java`, `Services/ShooterTrace.java` | Per-ball and per-loop logs |
@@ -97,11 +97,13 @@ To watch it live and save graphs, plug the robot in by USB and double-click `too
 
 ## Rapid fire: how the spacing is controlled
 
-The code controls spacing with the **transfer motor and `contServo` only**: not the intake, and not the gate (a servo takes 0.1–0.2 s to move, too slow to use per ball; it opens once per burst).
+**Ball path:** `intakeMotor` (intake **and** transfer stage 1) → `contServo` (stage 2, pushes the ball to the shooter) → `gateServo` → flywheel (2 motors). There is no transfer motor.
+
+The code controls spacing with the **intake motor and `contServo`**, not the gate (a servo takes 0.1–0.2 s to move, too slow to use per ball; it opens once per burst).
 
 - **Ball 1** waits for the full READY check (within `READY_TOLERANCE_TPS` for `READY_SETTLE_MS`). The wheel is usually spun up while driving, so this is instant.
-- The transfer pushes. The moment the speed dip shows the ball is in the wheel, the transfer **stops** (BRAKE, so the next ball doesn't creep in).
-- As soon as the wheel is back within **`BURST_TOLERANCE_TPS`** (50 by default) the transfer pushes the next ball. There's no settle wait. With tuned gains that's about 0.1 s.
+- The intake motor and `contServo` push. The moment the speed dip shows the ball is in the wheel, both **stop** (the intake motor brakes, so the next ball doesn't creep in).
+- As soon as the wheel is back within **`BURST_TOLERANCE_TPS`** (50 by default) they push the next ball. There's no settle wait. With tuned gains that's about 0.1 s.
 
 Simulated 4-ball bursts (Java, the real Shooter code, wheel model from the motor fits):
 
@@ -113,18 +115,18 @@ Simulated 4-ball bursts (Java, the real Shooter code, wheel model from the motor
 
 `BURST_TOLERANCE_TPS` is the speed-versus-consistency knob: raise it for faster bursts, lower it (or 0 = fully settle every ball) if the shot log's `fed@` speeds spread out. The simulator's wheel recovers fast because it uses the new controller. The real robot's droop also came from the soft hub PIDF, so **the measured kP is most of the fix; the waiting is the safety net.** Check with FlywheelShotTuner's `fed@` column.
 
-## Misfeeds (the transfer spins but the ball doesn't go in)
+## Misfeeds (the feed runs but the ball doesn't go in)
 
 The code can tell a ball went into the wheel because the wheel **slows down** for a moment. No slowdown means no ball. For each ball:
 
 1. Push for `FEED_ATTEMPT_MS` (600 ms). Slowdown seen → shot counted, next ball.
-2. No slowdown → **back up** for `UNJAM_MS` (150 ms at `TRANSFER_UNJAM_POWER`) to re-seat the ball, wait until the wheel is ready, then push again. Up to `FEED_RETRIES` (2) extra pushes.
+2. No slowdown → **back up** for `UNJAM_MS` (150 ms, intake at `INTAKE_UNJAM_POWER` and `contServo` reversed at `CR_SERVO_UNJAM_POWER`) to re-seat the ball, wait until the wheel is ready, then push again. Up to `FEED_RETRIES` (2) extra pushes.
 3. Still nothing → stop the burst and say why on the screen (`FEED:` line):
 
 | Message | What it means |
 |---|---|
-| JAMMED | The transfer drew more than `TRANSFER_STUCK_AMPS` but nothing went in: it's pushing against something. |
-| MISFEED | The transfer ran freely and ball *k* of `BALLS_PER_BURST` never went in. The code counts dips, so if you loaded that many, it's slipping or stuck. **Set `BALLS_PER_BURST` on Dashboard to how many you loaded.** |
+| JAMMED | The intake motor drew more than `INTAKE_STUCK_AMPS` but nothing went in: it's pushing against something. (The servo can't report current, so only the intake motor is checked.) |
+| MISFEED | The feed ran freely and ball *k* of `BALLS_PER_BURST` never went in. The code counts dips, so if you loaded that many, it's slipping or stuck. **Set `BALLS_PER_BURST` on Dashboard to how many you loaded.** |
 | STUCK *(sensor)* | A ball is sitting at the handoff and won't go in: slipping or not enough push. |
 | Out of balls *(sensor)* | Nothing at the handoff. Ends the burst right away, with no retries. |
 
@@ -132,7 +134,7 @@ The code can tell a ball went into the wheel because the wheel **slows down** fo
 
 **Optional handoff sensor.** A REV 2m distance or color sensor aimed at the spot just before the wheel lets the code tell "out of balls" from "stuck" for certain. Set `HANDOFF_SENSOR` to its config name and `HANDOFF_BALL_MM` to a distance between the readings with and without a ball. Check the reading with and without a ball.
 
-**Everything is logged.** Each ball's CSV row has `feed_attempts` (1 = first try) and `feed_ms`. Balls the feed gave up on are saved as `not fed` rows. FlywheelShotTuner shows the first-try percentage, retries and give-ups. **If first-try is under ~90%, fix the transfer** (more compression on the ball, more grip, higher `TRANSFER_FEED_POWER`): retries rescue the shot but cost about 0.8 s each.
+**Everything is logged.** Each ball's CSV row has `feed_attempts` (1 = first try) and `feed_ms`. Balls the feed gave up on are saved as `not fed` rows. FlywheelShotTuner shows the first-try percentage, retries and give-ups. **If first-try is under ~90%, fix the feed** (more compression on the ball, more grip, higher `INTAKE_FEED_POWER` / `CR_SERVO_FEED_POWER`): retries rescue the shot but cost about 0.8 s each.
 
 Simulated check (Java, real Shooter code, 30% of balls slipping, 40 balls per run): retries recovered every slipping ball except ones that slipped on all three pushes. In every scenario, balls counted = balls that actually left. Jammed, slipping-forever and out-of-balls each got the right message, with and without a sensor.
 
@@ -147,7 +149,7 @@ if (shooter.getLastFeedProblem() != null)            // a burst stopped early: t
     telemetry.addLine("FEED: " + shooter.getLastFeedProblem());
 ```
 
-While `shooter.isBusy()` is true, the shooter controls `transferMotor`, `contServo` and the gate, so intake code should leave them alone during a burst. Don't call `launchMotor.setVelocity` or `launchMotor1.setVelocity` anywhere else.
+While `shooter.isBusy()` is true, the shooter controls `intakeMotor`, `contServo` and the gate, so intake code should leave them alone during a burst. Don't call `launchMotor.setVelocity` or `launchMotor1.setVelocity` anywhere else.
 
 ## Logs for debugging
 

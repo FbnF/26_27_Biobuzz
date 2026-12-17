@@ -33,7 +33,7 @@ import java.util.Locale;
 // into FlywheelConfig; this OpMode uses whatever is in FlywheelConfig.
 //
 // Shooting is done by ShooterController: each ball is fed only when the flywheel is at speed,
-// the transfer stops the moment the ball's speed dip is seen, and the next ball goes as soon as
+// the feed stops the moment the ball's speed dip is seen, and the next ball goes as soon as
 // the wheel is back up. If a ball doesn't go in, it backs up and pushes again, and says why if
 // it gives up. Every setting is in Config/FlywheelConfig.
 //
@@ -51,9 +51,10 @@ import java.util.Locale;
 //   dpad up/down   target speed up / down
 //   dpad right     distance +5 inches (measure it with a tape!)
 //   dpad left      distance -5 inches
-//   right trigger  intake in
+//   right trigger  intake in  (the intake motor is also transfer stage 1)
 //   left trigger   intake stop
 //   left bumper    intake reverse
+//   While a volley fires, the shooter runs the intake motor and feed servo itself.
 //
 // After a volley:
 //   1. In FTC Dashboard, open "ShotResults" and pick UNDER, IN or OVER for each ball
@@ -95,12 +96,10 @@ public class FlywheelShotTuner extends LinearOpMode {
     private Follower follower;
     private ShooterController shooter;
     private FlywheelController flywheel;
-    private DcMotorEx transferMotor;
     private DcMotorEx intakeMotor;
 
     private boolean flywheelOn = true;
     private double intakePower = 0;
-    private double transferPower = 0;
 
     // The volley being fired / waiting for an answer
     private boolean wasBusy = false;
@@ -131,10 +130,10 @@ public class FlywheelShotTuner extends LinearOpMode {
 
         follower = Constants.create(hardwareMap);
 
-        // Flywheel (both motors), transfer, contServo and gate. Names are in FlywheelConfig.
+        // Flywheel (both motors), intake motor (intake + transfer stage 1), contServo (stage 2) and gate.
+        // Names are in FlywheelConfig. Same intake motor object the ShooterController uses.
         shooter = new ShooterController(hardwareMap);
         flywheel = shooter.flywheel;
-        transferMotor = hardwareMap.get(DcMotorEx.class, TRANSFER_MOTOR);
         intakeMotor = hardwareMap.get(DcMotorEx.class, INTAKE_MOTOR);
 
         dashTelemetry.addLine("FlywheelShotTuner ready");
@@ -162,12 +161,9 @@ public class FlywheelShotTuner extends LinearOpMode {
                     shooter.spinUp(Math.min(TARGET_TPS, MAX_TPS));
                 }
 
-                // Intake. While a volley is firing the shooter owns the transfer.
-                if (shooter.isBusy()) {
-                    intakeMotor.setPower(INTAKE_WHILE_SHOOTING);
-                } else {
+                // Intake. While a volley is firing the shooter runs the intake motor itself.
+                if (!shooter.isBusy()) {
                     intakeMotor.setPower(intakePower);
-                    transferMotor.setPower(transferPower);
                 }
 
                 shooter.update();
@@ -180,7 +176,6 @@ public class FlywheelShotTuner extends LinearOpMode {
         } finally {
             shooter.stop();
             intakeMotor.setPower(0);
-            transferMotor.setPower(0);
             trace.mark("STOP");
             trace.log("stopped", shooter);
             trace.close();
@@ -246,15 +241,12 @@ public class FlywheelShotTuner extends LinearOpMode {
         if (!shooter.isBusy()) {
             if (gamepad2.rightTriggerWasPressed()) {
                 intakePower = 0.9;
-                transferPower = 0.7;
             }
             if (gamepad2.leftTriggerWasPressed()) {
                 intakePower = 0;
-                transferPower = 0.7;
             }
             if (gamepad2.leftBumperWasPressed()) {
                 intakePower = -0.9;
-                transferPower = -0.7;
             }
         }
 
