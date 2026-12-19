@@ -22,7 +22,8 @@ import java.util.Locale;
  * (Stinger, with two motors on its wheel, uses FlywheelAutoTuneDual.java instead.)
  *
  * INIT, START, then it runs by itself:
- *   0. Checks the wheel turns (ramps the voltage up slowly).
+ *   0. Checks the wheel turns (ramps the voltage up slowly), then spins it and asks:
+ *      A = right way, B = flip it, Y = spin again  (set ASK_DIRECTION = false to skip the question).
  *   1. Motor model: holds 2 V, 3 V, ... and fits  volts = kS + kV * speed.  Also measures encoder noise.
  *   2. Inertia: steps the voltage up 3 times and times how fast the wheel responds -> kA.
  *   2b. Real-ball calibration: feed 3 balls when the screen says so; sizes the fake shot to match them.
@@ -40,7 +41,7 @@ public class FlywheelAutoTune extends LinearOpMode {
 
     // ===== SETTINGS: edit here, or live in FTC Dashboard > Config > this class name (before INIT) =====
     public static String MOTOR_NAME = "launchMotor";
-    public static boolean REVERSED = true;        // direction of MOTOR_NAME
+    public static boolean REVERSED = false;       // direction of MOTOR_NAME (the direction question can flip it)
     public static double TARGET_TPS = 0;          // test speed; 0 = automatic (TARGET_FRACTION of top speed)
     public static double TARGET_FRACTION = 0.7;
     public static double MAX_VOLTS = 12.0;
@@ -50,6 +51,7 @@ public class FlywheelAutoTune extends LinearOpMode {
     public static String RESULTS_FILE = "/sdcard/FIRST/flywheel_autotune.txt";
     public static String LOG_FILE = "/sdcard/FIRST/flywheel_log.csv";   // every speed reading, for plotting (new file each run)
     public static boolean HANDS_OFF = true;       // true: no button questions; START tunes, then the wheel spins up for shooting
+    public static boolean ASK_DIRECTION = true;   // true: after the wheel turns, spin it and ask (A/B on gamepad1) if it goes the shooting way; B flips it
     public static double SHOOT_TPS = 1550;        // speed for shooting balls at the end (0 = the test speed)
     // =====================================================================
 
@@ -135,7 +137,7 @@ public class FlywheelAutoTune extends LinearOpMode {
             setVolts(0);
             if (breakaway < 0) return diagnoseNoMotion(v, moved);
             note(String.format(Locale.US, "Wheel starts turning at about %.1f V.", breakaway));
-            if (HANDS_OFF) return true;   // direction is already set by REVERSED
+            if (!ASK_DIRECTION) return true;   // direction is already set by REVERSED
             // Now spin clearly enough to see which way it goes.
             double showVolts = Math.min(breakaway + 3.0, 8.0);
             boolean again = true;

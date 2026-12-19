@@ -54,6 +54,7 @@ public class FlywheelAutoTuneDual extends LinearOpMode {
     public static String RESULTS_FILE = "/sdcard/FIRST/flywheel_autotune.txt";
     public static String LOG_FILE = "/sdcard/FIRST/flywheel_log.csv";   // every speed reading, for plotting (new file each run)
     public static boolean HANDS_OFF = true;       // true: no button questions; START tunes, then the wheel spins up for shooting
+    public static boolean ASK_DIRECTION = true;   // true: after the wheel turns, spin it and ask (A/B on gamepad1) if it goes the shooting way; B flips it
     public static double SHOOT_TPS = 800;         // speed for shooting balls at the end (0 = the test speed)
     // =====================================================================
 
@@ -142,7 +143,7 @@ public class FlywheelAutoTuneDual extends LinearOpMode {
             setVolts(0);
             if (breakaway < 0) return diagnoseNoMotion(v, moved);
             note(String.format(Locale.US, "Wheel starts turning at about %.1f V.", breakaway));
-            if (HANDS_OFF) return true;   // direction is already set by REVERSED
+            if (!ASK_DIRECTION) return true;   // direction is already set by REVERSED
             // Now spin clearly enough to see which way it goes.
             double showVolts = Math.min(breakaway + 3.0, 8.0);
             boolean again = true;
@@ -755,6 +756,10 @@ public class FlywheelAutoTuneDual extends LinearOpMode {
             note(String.format(Locale.US, "  %s alone: encoders %s", motor.name(i), motor.speedsText(seen[i])));
         }
         if (!opModeIsActive()) return false;
+        // Nothing moved with either motor alone: one motor may just not be strong enough to turn the wheel
+        // (and back-drive the other). Try both together, the way the TeleOp runs them.
+        double anyMove = 0; for (double[] row : seen) anyMove = Math.max(anyMove, maxAbs(row));
+        if (anyMove <= 60) return bothTogether();
         // which encoders count?
         int ref = -1;
         for (int k = 0; k < n; k++) {
@@ -791,6 +796,50 @@ public class FlywheelAutoTuneDual extends LinearOpMode {
             }
         }
         note("Both motors push the same way" + (motor.allEncodersWork() ? " and both encoders work." : "."));
+        return true;
+    }
+
+    /**
+     * Neither motor alone turned the wheel. Ramp BOTH together (directions from REVERSED / REVERSED2,
+     * same as your TeleOp). If that turns it, keep those directions and use whichever encoders count.
+     */
+    private boolean bothTogether() {
+        int n = motor.count();
+        note("Neither motor ALONE turned the wheel up to 8 V. Trying both together.");
+        int startPos = motor.getCurrentPosition();
+        double[] v = new double[n];
+        for (double V = 1.0; V <= 8.0 + 1e-9 && opModeIsActive(); V += 0.5) {
+            double end = now() + 0.4;
+            while (opModeIsActive() && now() < end) {
+                setVolts(V);
+                speed();
+                for (int k = 0; k < n; k++) v[k] = motor.velocityOf(k);
+                show(String.format(Locale.US, "BOTH motors at %.1f V", V), "encoders: " + motor.speedsText(v));
+            }
+            if (maxAbs(v) > 60) break;
+        }
+        int moved = motor.getCurrentPosition() - startPos;
+        setVolts(0);
+        if (!opModeIsActive()) return false;
+        note("  Both together: encoders " + motor.speedsText(v));
+        if (maxAbs(v) <= 60) {
+            note("Both together didn't turn it either. If the motors whined, they may be FIGHTING: "
+                    + "try flipping REVERSED2 in FTC Dashboard and run again.");
+            return diagnoseNoMotion(maxAbs(v), moved);
+        }
+        int ref = -1;
+        for (int k = 0; k < n; k++) {
+            motor.encOk[k] = Math.abs(v[k]) > 60;
+            if (motor.encOk[k] && ref < 0) ref = k;
+            if (!motor.encOk[k]) note("WARNING: the encoder of " + motor.name(k) + " isn't counting. Using the other one.");
+        }
+        for (int k = 0; k < n; k++) {
+            if (k != ref && motor.encOk[k] && Math.signum(v[k]) != Math.signum(v[ref])) {
+                motor.encOk[k] = false;
+                note("WARNING: " + motor.name(k) + "'s encoder counts backwards compared to the other one. Using only the other.");
+            }
+        }
+        note("Couldn't check each motor on its own; using the directions as set (" + motor.directionSettings() + ").");
         return true;
     }
 

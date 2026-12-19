@@ -106,6 +106,7 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
         intakeMotor = hardwareMap.get(DcMotorEx.class, "intakeMotor");
         gateServo = hardwareMap.get(Servo.class, "gateServo");
         contServo = hardwareMap.get(CRServo.class, "contServo");
+        contServo.setDirection(DcMotorSimple.Direction.REVERSE); // positive power pushes the ball toward the shooter
         gateServo.setPosition(0.16);
         activeTPS = shooterTPS;
 
@@ -119,6 +120,7 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
         logger.init(this, follower::pose, () -> launchMotor.getVelocity());
 
     }
+    
 
     @Override
     public void loop() {
