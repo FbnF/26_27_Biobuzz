@@ -42,6 +42,10 @@ public class FlywheelController {
     private final VoltageSensor battery;
     private VelocityController controller;
     private boolean stateSpace;
+    // null = follow FlywheelConfig.USE_STATE_SPACE; true/false = forced by the OpMode (e.g. LQRTeleop)
+    private final Boolean forceStateSpace;
+    private boolean stateSpaceWanted;
+    private String controllerProblem = null;
 
     private double targetTps = 0;
     private double measuredTps = 0, tps1 = 0, tps2 = 0;
@@ -62,6 +66,15 @@ public class FlywheelController {
     private long noEncoderSince = -1;
 
     public FlywheelController(HardwareMap hw) {
+        this(hw, null);
+    }
+
+    /**
+     * @param useStateSpace true = always use the LQR controller, false = always use the simple one,
+     *                      null = follow FlywheelConfig.USE_STATE_SPACE (Dashboard switch works)
+     */
+    public FlywheelController(HardwareMap hw, Boolean useStateSpace) {
+        forceStateSpace = useStateSpace;
         TunedValues.loadOnce(); // only if FlywheelConfig.USE_SAVED_TUNING is on (off by default)
         // Bulk reads: one hub read per loop instead of one per sensor call. Faster, steadier loop.
         for (LynxModule hub : hw.getAll(LynxModule.class)) {
@@ -83,9 +96,24 @@ public class FlywheelController {
         return m;
     }
 
+    private boolean wantStateSpace() {
+        return forceStateSpace != null ? forceStateSpace : USE_STATE_SPACE;
+    }
+
+    private boolean stateSpaceAvailable() {
+        return kV > 0 && kA > 0;
+    }
+
     private void pickController() {
-        stateSpace = USE_STATE_SPACE;
+        boolean want = wantStateSpace();
+        boolean can = stateSpaceAvailable();
+        stateSpaceWanted = want;
+        stateSpace = want && can;
         controller = stateSpace ? new StateSpaceVelocityController() : new FeedforwardVelocityController();
+        // Never throw in the loop because the model is not tuned yet: fall back and say why.
+        controllerProblem = (want && !can)
+                ? "LQR/state space is OFF: set kV and kA in FlywheelConfig (run Flywheel Auto Tune). Using the simple controller."
+                : null;
     }
 
     public void update() {
@@ -94,7 +122,10 @@ public class FlywheelController {
         loopMs = dt * 1000;
         lastNanos = now;
 
-        if (stateSpace != USE_STATE_SPACE) pickController(); // allow switching live from Dashboard
+        // Re-pick when the Dashboard switch changes, a forced choice differs, or the model becomes
+        // ready / not ready while state space is wanted.
+        boolean wantSs = wantStateSpace();
+        if (wantSs != stateSpaceWanted || (wantSs && stateSpaceAvailable() != stateSpace)) pickController();
 
         // Battery voltage and motor current are slow reads (not in the bulk read); do them rarely.
         if (now - lastVoltageNanos > 100_000_000L) {
@@ -268,4 +299,22 @@ public class FlywheelController {
     public double getAppliedVolts() { return appliedVolts; }
     public double getBatteryVolts() { return batteryVolts; }
     public VelocityController getController() { return controller; }
+    /** Non-null when the requested controller cannot run yet (state space needs kV and kA). */
+    public String getControllerProblem() { return controllerProblem; }
+
+    /**
+     * Highest target the flywheel can actually hold. Limited by MAX_TPS and by the motor model
+     * (volts = kS + kV * tps) at the current battery voltage. Keeps 15% of the battery voltage
+     * for feedback, so the LQR always has room to correct instead of sitting at full voltage.
+     * Without a model, returns MAX_TPS.
+     */
+    public double getMaxControllableTps() {
+        double max = MAX_TPS;
+        if (kV > 0 && kA > 0) {
+            double usableVolts = 0.85 * batteryVolts;
+            double modelMax = (usableVolts - kS) / kV;
+            if (modelMax > 0) max = Math.min(max, modelMax);
+        }
+        return Math.max(0, max);
+    }
 }

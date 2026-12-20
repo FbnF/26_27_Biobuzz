@@ -27,8 +27,9 @@ public class StateSpaceVelocityController implements VelocityController {
     private double lastVolts = 0;  // what we actually applied last loop
     private boolean started = false;
 
-    // Gains depend on dt; cache them and only recompute when dt changes noticeably.
-    private double cachedDt = -1, a, b, lqrK;
+    // Gains depend on dt and on the config tuning; cache them and recompute when either changes.
+    private double cachedDt = -1, cachedKv, cachedKa, cachedTolerance, cachedEffort;
+    private double a, b, lqrK;
 
     @Override
     public double calculate(double measuredTps, double targetTps, double dtSec, double maxVolts) {
@@ -36,7 +37,10 @@ public class StateSpaceVelocityController implements VelocityController {
             throw new IllegalStateException("StateSpaceVelocityController needs kV and kA from characterization");
         }
         dtSec = Math.max(dtSec, 1e-3);
-        if (Math.abs(dtSec - cachedDt) > 0.002) recomputeGains(dtSec);
+        boolean changed = Math.abs(dtSec - cachedDt) > 0.002
+                || kV != cachedKv || kA != cachedKa
+                || LQR_TPS_TOLERANCE != cachedTolerance || LQR_VOLT_EFFORT != cachedEffort;
+        if (changed) recomputeGains(dtSec);
 
         if (!started) {
             xHat = measuredTps;
@@ -70,6 +74,10 @@ public class StateSpaceVelocityController implements VelocityController {
 
     private void recomputeGains(double dt) {
         cachedDt = dt;
+        cachedKv = kV;
+        cachedKa = kA;
+        cachedTolerance = LQR_TPS_TOLERANCE;
+        cachedEffort = LQR_VOLT_EFFORT;
         a = Math.exp(-kV / kA * dt);
         b = (1 - a) / kV;
         // Bryson's rule: cost = (err/tolerance)^2 + (volts/effort)^2
@@ -77,7 +85,7 @@ public class StateSpaceVelocityController implements VelocityController {
         double r = 1.0 / (LQR_VOLT_EFFORT * LQR_VOLT_EFFORT);
         // Scalar discrete Riccati equation, solved by iteration (converges in a few dozen steps).
         double p = q;
-        for (int i = 0; i < 200; i++) {
+        for (int i = 0; i < 500; i++) {
             double next = q + a * a * p - (a * b * p) * (a * b * p) / (r + b * b * p);
             if (Math.abs(next - p) < 1e-12 * Math.max(1, p)) { p = next; break; }
             p = next;

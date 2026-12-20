@@ -31,11 +31,16 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
 
     private DcMotorEx transferMotor;
     private DcMotorEx intakeMotor;
+
+    //These are axom servos.
+   // private CRServo turretServo1;
+  //  private CRServo turretServo2;
+
     private Servo gateServo;
     private CRServo contServo;
     public double shooterTPS = 1100;
     public static double kP = 25;
-    public static double kI = 1;
+    public static double kI = 0.01;
     public static double kD = 0.2;
     public static double kF = 11.7;
 
@@ -98,7 +103,7 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
         launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         launchMotor1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         launchMotor.setDirection(DcMotorSimple.Direction.FORWARD);
-        launchMotor1.setDirection(DcMotorSimple.Direction.FORWARD);
+        launchMotor1.setDirection(DcMotorSimple.Direction.REVERSE);
         launchMotor1.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
        // launchMotor1.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidf1);
         launchMotor.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidf);
@@ -106,7 +111,10 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
         intakeMotor = hardwareMap.get(DcMotorEx.class, "intakeMotor");
         gateServo = hardwareMap.get(Servo.class, "gateServo");
         contServo = hardwareMap.get(CRServo.class, "contServo");
-        contServo.setDirection(DcMotorSimple.Direction.REVERSE); // positive power pushes the ball toward the shooter
+     //   turretServo1 = hardwareMap.get(CRServo.class, "turretServo1");
+      //  turretServo2 = hardwareMap.get(CRServo.class, "turretServo2");
+        intakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+    //    contServo.setDirection(DcMotorSimple.Direction.REVERSE); // positive power pushes the ball toward the shooter
         gateServo.setPosition(0.16);
         activeTPS = shooterTPS;
 
@@ -147,18 +155,18 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
 
         if(gamepad2.rightTriggerWasPressed()){
             intakePower = 1;
-            transferPower = 1;
+            transferPower = 0.8;
         }
         if(gamepad2.leftTriggerWasPressed()){
             intakePower = 0.0;
-            transferPower = 1;
+            transferPower = 0.8;
         }
         if(gamepad2.leftBumperWasPressed()){
             intakePower = -0.9;
             transferPower = -1;
         }
         if(gamepad2.xWasPressed()){
-            gateServo.setPosition(0.16);
+            gateServo.setPosition(0.0);
             contServoPower = 0.0;
             isShooting = false;
         }
@@ -182,6 +190,8 @@ public class ManualTeleopTuningMasterSlave extends OpMode {
         if(gamepad2.dpadRightWasPressed()){
             activePower += 0.05;
         }
+      //  turretServo1.setPower(gamepad2.left_stick_x);
+      //  turretServo2.setPower(gamepad2.left_stick_x);
 
 
         TelemetryPacket packet = new TelemetryPacket();

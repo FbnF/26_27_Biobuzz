@@ -495,17 +495,18 @@ public class FlywheelShotTuner extends LinearOpMode {
         } else if (flywheel.getPendingProblem() != null) {
             dashTelemetry.addLine("! " + flywheel.getPendingProblem());
         }
+        if (flywheel.getControllerProblem() != null) {
+            dashTelemetry.addLine("! " + flywheel.getControllerProblem());
+        }
         String pair = flywheel.checkMotorPair();
         if (pair != null) dashTelemetry.addLine("!! " + pair);
         dashTelemetry.addData("Encoders", flywheel.getEncoderStatus());
         if (shooter.getLastFeedProblem() != null) dashTelemetry.addLine("!! FEED: " + shooter.getLastFeedProblem());
 
-        if (FlywheelConfig.USE_STATE_SPACE) {
+        if (flywheel.getController() instanceof StateSpaceVelocityController) {
             dashTelemetry.addData("Controller", "STATE SPACE");
-            if (flywheel.getController() instanceof StateSpaceVelocityController) {
-                dashTelemetry.addData("LQR gain (compare to kP)", "%.5f",
-                        ((StateSpaceVelocityController) flywheel.getController()).getLqrGain());
-            }
+            dashTelemetry.addData("LQR gain (compare to kP)", "%.5f",
+                    ((StateSpaceVelocityController) flywheel.getController()).getLqrGain());
         } else {
             dashTelemetry.addData("Controller", "PID (kP %.4f)", kP);
         }

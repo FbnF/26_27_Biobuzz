@@ -84,7 +84,7 @@ public class ShooterTrace {
              .append(csv(fw.getPendingProblem())).append(',')
              .append(csv(fw.getFault())).append(',')
              .append(String.format(Locale.US, "%.4f,%.6f,%.6f,%.5f", kS, kV, kA, kP)).append(',')
-             .append(USE_STATE_SPACE ? 1 : 0).append(',')
+             .append(fw.getController() instanceof StateSpaceVelocityController ? 1 : 0).append(',')
              .append(csv(fw.getEncoderStatus()))
              .append('\n');
             out.write(r.toString());

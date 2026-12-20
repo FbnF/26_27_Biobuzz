@@ -18,4 +18,9 @@ public final class TurretConfig {
     public static double BANG_BANG_DEADBAND = 20.0;
     public static double BANG_BANG_HYSTERESIS = 30.0;
     public static double gearRatio = 14 / 55;
+    public static double extP;
+
+    public static double extI;
+    public static double extD;
+    public static double extF;
 }
