@@ -41,10 +41,15 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
     private Servo flowerServo2;
     private CRServo contServo;
     public double shooterTPS = 1050;
-    public static double kP = 25;
+  //  public static double kP = 25;
+    //We can try the auto tune thing first.
+    public static double kP = 46;
     public static double kI = 0.01;
     public static double kD = 0.2;
-    public static double kF = 11.7;
+    public static double kF = 17.4;
+    //We can try the auto tune thing first.
+    //If that doesn't work we can also tune it manually.
+   // public static double kF = 11.7;
 
     public static long sndTiming = 150;
     public static long trdTiming = 400;
@@ -53,9 +58,15 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
     public static double trdTransferPower = 0.8;
     public static double fourthTransferPower = 0.9;
 
+    /*
     public static double sndLaunchVelocity = 350;
     public static double trdLaunchVelocity = 1200;
-    public static double fourthLaunchVelocity = 1750;
+    public static double fourthLaunchVelocity = 1750;*/
+
+    //We need to tune PIDF before
+    public static double sndLaunchVelocity = 0;
+    public static double trdLaunchVelocity = 0;
+    public static double fourthLaunchVelocity = 0;
     //These are at 64 inches.
 
     // At 76 inches the shooterTPS would be 1200;
@@ -75,6 +86,9 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
     private double activePower = 0.5;
 
     private final ElapsedTime shootTimer = new ElapsedTime();
+    private final ElapsedTime logTimer = new ElapsedTime();
+    private final ElapsedTime dashTimer = new ElapsedTime();
+
 
     private final LoggingService logger = new LoggingService();
     private final extPIDF pidfext = new extPIDF();
@@ -136,17 +150,19 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
                 gamepad1.right_stick_x
         );
 
-        // Read the launch encoder ONCE per loop (position, not velocity). In AUTO bulk caching,
-        // repeating getVelocity() starts extra hub bulk reads; position + velocity are both in
-        // the same cached bulk packet, so this avoids the duplicate read.
-        double measuredTPS = pidfext.estimateVelocityTPS(launchMotor);
+
+
+
+        //It is possible that estimateVelocityTPS is causing loop time issues with bulk cashing.
+        //double measuredTPS = pidfext.estimateVelocityTPS(launchMotor);
+        double measuredTPS = launchMotor.getVelocity();
 
         if(gamepad2.dpadUpWasPressed()){
-            shooterTPS += 10;
+            shooterTPS += 5;
         }
 
         if(gamepad2.dpadDownWasPressed()){
-            shooterTPS -= 10;
+            shooterTPS -= 5;
         }
 
 
@@ -190,6 +206,7 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
         if(gamepad2.dpadRightWasPressed()){
             activePower += 0.05;
         }
+        //We can enable after proper cable solution is found.
        // turretServo1.setPower(gamepad2.left_stick_x);
      //   turretServo1.setPower(gamepad2.left_stick_x);
 
@@ -227,12 +244,18 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
         appliedPower = pidfext.loopPIDF(launchMotor, activeTPS, measuredTPS, kP, kI, kD, kF);
         launchMotor1.setPower(appliedPower);
 
-        TelemetryPacket packet = new TelemetryPacket();
-        packet.put("Target Shooter TPS", activeTPS);
-        packet.put("Actual Shooter TPS1", measuredTPS);
-        packet.put("Shooter Error1", activeTPS-measuredTPS);
-        packet.put("Loop Time", loopMs);
-        FtcDashboard.getInstance().sendTelemetryPacket(packet);
+
+
+        if(logTimer.milliseconds() >= 50){
+            TelemetryPacket packet = new TelemetryPacket();
+            packet.put("Target Shooter TPS", activeTPS);
+            packet.put("Actual Shooter TPS1", measuredTPS);
+            packet.put("Shooter Error1", activeTPS-measuredTPS);
+            packet.put("Loop Time", loopMs);
+            FtcDashboard.getInstance().sendTelemetryPacket(packet);
+            logTimer.reset();
+        }
+
         telemetry.addData("TPS", activeTPS);
         telemetry.addData("Power", appliedPower);
         telemetry.addData("P", kP);
