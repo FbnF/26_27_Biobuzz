@@ -40,6 +40,7 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
     private Servo flowerServo1;
     private Servo flowerServo2;
     private CRServo contServo;
+<<<<<<< Updated upstream
     public double shooterTPS = 1050;
   //  public static double kP = 25;
     //We can try the auto tune thing first.
@@ -50,16 +51,32 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
     //We can try the auto tune thing first.
     //If that doesn't work we can also tune it manually.
    // public static double kF = 11.7;
+=======
+    public double shooterTPS = 840;
+    public static double kP = 300.68;
+    public static double kI = 0;
+    public static double kD = 0;
+    public static double kF = 18.79;
+>>>>>>> Stashed changes
 
-    public static long sndTiming = 150;
-    public static long trdTiming = 400;
-    public static long fourthTiming = 685;
-    public static double sndTransferPower = 0.8;
-    public static double trdTransferPower = 0.8;
-    public static double fourthTransferPower = 0.9;
+    public static long sndTiming = 125;
+    public static long trdTiming = 250;
+    public static long fourthTiming = 400;
+    public static double defTransferPower = 0.6;
+    public static double sndTransferPower = 0.7;
+    public static double trdTransferPower = 0.6;
+    public static double fourthTransferPower = 0.7;
+    public static double defCNTPower = 0.75;
+    public static double sndCNTPower = 0.6;
+    public static double trdCNTPower = 0.5;
+    public static double fourthCNTPower = 0.6;
 
+<<<<<<< Updated upstream
     /*
     public static double sndLaunchVelocity = 350;
+=======
+    public static double sndLaunchVelocity = 450;
+>>>>>>> Stashed changes
     public static double trdLaunchVelocity = 1200;
     public static double fourthLaunchVelocity = 1750;*/
 
@@ -157,6 +174,7 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
         //double measuredTPS = pidfext.estimateVelocityTPS(launchMotor);
         double measuredTPS = launchMotor.getVelocity();
 
+<<<<<<< Updated upstream
         if(gamepad2.dpadUpWasPressed()){
             shooterTPS += 5;
         }
@@ -164,17 +182,19 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
         if(gamepad2.dpadDownWasPressed()){
             shooterTPS -= 5;
         }
+=======
+>>>>>>> Stashed changes
 
 
         logger.record();
 
         if(gamepad2.rightTriggerWasPressed()){
             intakePower = 1;
-            transferPower = 0.8;
+            transferPower = defTransferPower;
         }
         if(gamepad2.leftTriggerWasPressed()){
             intakePower = 0.0;
-            transferPower = 0.8;
+            transferPower = defTransferPower;
         }
         if(gamepad2.leftBumperWasPressed()){
             intakePower = -0.9;
@@ -183,12 +203,14 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
         if(gamepad2.xWasPressed()){
             gateServo.setPosition(0.0);
             contServoPower = 0.0;
+            transferPower = defTransferPower;
             isShooting = false;
         }
         if(gamepad2.yWasPressed()){
             shootTimer.reset();
             gateServo.setPosition(0.35);
-            contServoPower = 0.5;
+            contServoPower = defCNTPower;
+            transferPower = defTransferPower;
             isShooting = true;
         }
 
@@ -198,7 +220,6 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
         if(gamepad2.dpadUpWasPressed()){
             shooterTPS += 10;
         }
-        shooterTPS = Math.max(0.0, Math.min(shooterTPS, MAX_TPS));
 
         if(gamepad2.dpadLeftWasPressed()){
             activePower -= 0.05;
@@ -224,14 +245,17 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
         transferMotor.setPower(transferPower);
         if(isShooting){
             if(shootTimer.milliseconds() >= fourthTiming){
-                transferPower = sndTransferPower;
-                activeTPS = shooterTPS+sndLaunchVelocity;
+                transferPower = fourthTransferPower;
+                contServoPower = fourthCNTPower;
+                activeTPS = shooterTPS+fourthLaunchVelocity;
             } else if(shootTimer.milliseconds() >= trdTiming){
                 transferPower = trdTransferPower;
+                contServoPower = trdCNTPower;
                 activeTPS =  shooterTPS+trdLaunchVelocity;
             } else if(shootTimer.milliseconds() >= sndTiming){
-                transferPower = fourthTransferPower;
-                activeTPS = shooterTPS+fourthLaunchVelocity;
+                transferPower = sndTransferPower;
+                contServoPower = sndCNTPower;
+                activeTPS = shooterTPS+sndLaunchVelocity;
             } else{
                 activeTPS = shooterTPS;
             }
