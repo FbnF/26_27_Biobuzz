@@ -56,7 +56,7 @@ public class Tip1FlowerP1 extends LinearOpMode {
     public static double POINT2_ROT = 290.0;
 
     public static double SHOOTER_TPS = 1145.0;
-    public static double KP = 46.0;
+    public static double KP = 300;
     public static double KI = 0.01;
     public static double KD = 0.2;
     public static double KF = 17.4;
@@ -135,7 +135,7 @@ public class Tip1FlowerP1 extends LinearOpMode {
         timer.reset();
         while (opModeIsActive() && timer.seconds() < 3.5) {
             follower.update();
-            updateFlywheel(dashTelemetry);
+            updateFlywheel(dashTelemetry, false);
         }
 
         gateServo.setPosition(GATE_CLOSED_POS);
@@ -149,13 +149,13 @@ public class Tip1FlowerP1 extends LinearOpMode {
         follower.follow(path1);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry);
+            updateFlywheel(dashTelemetry, false);
         }
 
         timer.reset();
         while (opModeIsActive() && timer.seconds() < 2.0) {
             follower.update();
-            updateFlywheel(dashTelemetry);
+            updateFlywheel(dashTelemetry, false);
         }
 
         flowerServo1.setPosition(FLOWER_PASSIVE_POS);
@@ -166,13 +166,13 @@ public class Tip1FlowerP1 extends LinearOpMode {
         follower.follow(path2);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry);
+            updateFlywheel(dashTelemetry, false);
         }
 
         try {
             while (opModeIsActive()) {
                 follower.update();
-                updateFlywheel(dashTelemetry);
+                updateFlywheel(dashTelemetry, false);
             }
         } finally {
             launchMotor.setPower(0.0);
@@ -186,18 +186,20 @@ public class Tip1FlowerP1 extends LinearOpMode {
         }
     }
 
-    private void updateFlywheel(Telemetry dashTelemetry) {
+    private void updateFlywheel(Telemetry dashTelemetry, boolean isSendingToDash) {
         double measuredTPS = launchMotor.getVelocity();
         double appliedPower = pidfext.loopPIDF(launchMotor, SHOOTER_TPS, measuredTPS, KP, KI, KD, KF);
         launchMotor1.setPower(appliedPower);
 
-        TelemetryPacket packet = new TelemetryPacket();
-        packet.put("Target TPS", SHOOTER_TPS);
-        packet.put("Actual TPS", measuredTPS);
-        packet.put("Flywheel Power", appliedPower);
-        packet.put("Robot X", follower.pose().x());
-        packet.put("Robot Y", follower.pose().y());
-        FtcDashboard.getInstance().sendTelemetryPacket(packet);
+        if(isSendingToDash){
+            TelemetryPacket packet = new TelemetryPacket();
+            packet.put("Target TPS", SHOOTER_TPS);
+            packet.put("Actual TPS", measuredTPS);
+            packet.put("Flywheel Power", appliedPower);
+            packet.put("Robot X", follower.pose().x());
+            packet.put("Robot Y", follower.pose().y());
+            FtcDashboard.getInstance().sendTelemetryPacket(packet);
+        }
 
         dashTelemetry.addLine("Tip1FlowerP1 Auto Running");
         dashTelemetry.addData("Target TPS", "%.0f", SHOOTER_TPS);
