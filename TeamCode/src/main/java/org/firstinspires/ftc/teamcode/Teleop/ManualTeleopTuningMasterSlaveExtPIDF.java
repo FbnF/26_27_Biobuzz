@@ -40,50 +40,37 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
     private Servo flowerServo1;
     private Servo flowerServo2;
     private CRServo contServo;
-<<<<<<< Updated upstream
-    public double shooterTPS = 1050;
-  //  public static double kP = 25;
-    //We can try the auto tune thing first.
-    public static double kP = 46;
-    public static double kI = 0.01;
-    public static double kD = 0.2;
-    public static double kF = 17.4;
+
     //We can try the auto tune thing first.
     //If that doesn't work we can also tune it manually.
    // public static double kF = 11.7;
-=======
     public double shooterTPS = 840;
-    public static double kP = 300.68;
+    public  double kP = 300;
     public static double kI = 0;
     public static double kD = 0;
-    public static double kF = 18.79;
->>>>>>> Stashed changes
+    public double kF = 17.25;
 
     public static long sndTiming = 125;
-    public static long trdTiming = 250;
-    public static long fourthTiming = 400;
+    public static long trdTiming = 200;
+    public static long fourthTiming = 350;
     public static double defTransferPower = 0.6;
-    public static double sndTransferPower = 0.7;
+    public static double sndTransferPower = 0.6;
     public static double trdTransferPower = 0.6;
-    public static double fourthTransferPower = 0.7;
-    public static double defCNTPower = 0.75;
-    public static double sndCNTPower = 0.6;
-    public static double trdCNTPower = 0.5;
-    public static double fourthCNTPower = 0.6;
+    public static double fourthTransferPower = 0.8;
+    public static double defCNTPower = 0.3;
+    public static double sndCNTPower = 0.3;
+    public static double trdCNTPower = 0.3;
+    public static double fourthCNTPower = 0.25;
 
-<<<<<<< Updated upstream
-    /*
-    public static double sndLaunchVelocity = 350;
-=======
+
     public static double sndLaunchVelocity = 450;
->>>>>>> Stashed changes
-    public static double trdLaunchVelocity = 1200;
-    public static double fourthLaunchVelocity = 1750;*/
+    public static double trdLaunchVelocity = 1100;
+    public static double fourthLaunchVelocity = 1700;
 
     //We need to tune PIDF before
-    public static double sndLaunchVelocity = 0;
+/*    public static double sndLaunchVelocity = 0;
     public static double trdLaunchVelocity = 0;
-    public static double fourthLaunchVelocity = 0;
+    public static double fourthLaunchVelocity = 0;*/
     //These are at 64 inches.
 
     // At 76 inches the shooterTPS would be 1200;
@@ -121,8 +108,10 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
     public void init() {
         follower = Constants.create(hardwareMap);
         //Port 3 control hub, with the encoder
+        //Yellow launch motor
         launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
 
+        //Bare launch motor
         launchMotor1 = hardwareMap.get(DcMotorEx.class, "launchMotor1");
         launchMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         launchMotor1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
@@ -131,10 +120,14 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
         // External PIDF sets power directly, so the hub's built-in velocity PID must be off.
         launchMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         launchMotor1.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        //
         transferMotor = hardwareMap.get(DcMotorEx.class, "transferMotor");
         intakeMotor = hardwareMap.get(DcMotorEx.class, "intakeMotor");
         intakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        //Servo for the gate
         gateServo = hardwareMap.get(Servo.class, "gateServo");
+
+        //Continous servo - boot kicker
         contServo = hardwareMap.get(CRServo.class, "contServo");
       //  turretServo1 = hardwareMap.get(CRServo.class, "turretServo1");
        // turretServo2 = hardwareMap.get(CRServo.class, "turretServo2");
@@ -174,7 +167,6 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
         //double measuredTPS = pidfext.estimateVelocityTPS(launchMotor);
         double measuredTPS = launchMotor.getVelocity();
 
-<<<<<<< Updated upstream
         if(gamepad2.dpadUpWasPressed()){
             shooterTPS += 5;
         }
@@ -182,8 +174,22 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
         if(gamepad2.dpadDownWasPressed()){
             shooterTPS -= 5;
         }
-=======
->>>>>>> Stashed changes
+
+        if(gamepad1.dpadUpWasPressed()){
+            kF += 0.25;
+        }
+        if(gamepad1.dpadDownWasPressed()){
+            kF -= 0.25;
+        }
+
+
+        if(gamepad1.dpadRightWasPressed()){
+            kP += 0.25;
+        }
+
+        if(gamepad1.dpadRightWasPressed()){
+            kP -= 0.25;
+        }
 
 
         logger.record();
