@@ -57,14 +57,28 @@ public class NoTipP2 extends LinearOpMode {
     public static double KD = 0.2;
     public static double KF = 17.4;
 
+    public static long SND_TIMING = 125;
+    public static long TRD_TIMING = 200;
+    public static long FOURTH_TIMING = 400;
+
+    public static double DEF_TRANSFER_POWER = 0.6;
+    public static double SND_TRANSFER_POWER = 0.7;
+    public static double TRD_TRANSFER_POWER = 0.6;
+    public static double FOURTH_TRANSFER_POWER = 0.7;
+
+    public static double DEF_CNT_POWER = 0.75;
+    public static double SND_CNT_POWER = 0.6;
+    public static double TRD_CNT_POWER = 0.5;
+    public static double FOURTH_CNT_POWER = 0.6;
+
+    public static double SND_LAUNCH_VELOCITY = 0.0;
+    public static double TRD_LAUNCH_VELOCITY = 0.0;
+    public static double FOURTH_LAUNCH_VELOCITY = 0.0;
+
     public static double GATE_CLOSED_POS = 0.16;
     public static double GATE_OPEN_POS = 0.35;
     public static double FLOWER_PASSIVE_POS = 1.0;
-
-    public static double DEF_TRANSFER_POWER = 0.6;
-    public static double SHOOT_TRANSFER_POWER = 0.75;
     public static double INTAKE_POWER = 0.9;
-    public static double CONT_SERVO_POWER = 0.75;
 
     private Path driveToPark;
 
@@ -113,7 +127,7 @@ public class NoTipP2 extends LinearOpMode {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }
 
-        dashTelemetry.addLine("no tip p2 auto ready");
+        dashTelemetry.addLine("NoTipP2 Auto Ready");
         dashTelemetry.update();
 
         waitForStart();
@@ -123,30 +137,15 @@ public class NoTipP2 extends LinearOpMode {
         follower.follow(driveToPark);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry);
+            updateFlywheel(dashTelemetry, SHOOTER_TPS);
         }
 
-        gateServo.setPosition(GATE_OPEN_POS);
-        contServo.setPower(CONT_SERVO_POWER);
-        transferMotor.setPower(SHOOT_TRANSFER_POWER);
-        intakeMotor.setPower(INTAKE_POWER);
-
-        ElapsedTime shootTimer = new ElapsedTime();
-        shootTimer.reset();
-        while (opModeIsActive() && shootTimer.seconds() < 2.5) {
-            follower.update();
-            updateFlywheel(dashTelemetry);
-        }
-
-        gateServo.setPosition(GATE_CLOSED_POS);
-        contServo.setPower(0.0);
-        transferMotor.setPower(0.0);
-        intakeMotor.setPower(0.0);
+        executeShot(SHOOTER_TPS, 2.5, dashTelemetry);
 
         try {
             while (opModeIsActive()) {
                 follower.update();
-                updateFlywheel(dashTelemetry);
+                updateFlywheel(dashTelemetry, 0.0);
             }
         } finally {
             launchMotor.setPower(0.0);
@@ -158,26 +157,72 @@ public class NoTipP2 extends LinearOpMode {
         }
     }
 
-    private void updateFlywheel(Telemetry dashTelemetry) {
+    private void executeShot(double baseTPS, double durationSec, Telemetry dashTelemetry) {
+        gateServo.setPosition(GATE_OPEN_POS);
+        intakeMotor.setPower(INTAKE_POWER);
+
+        ElapsedTime shootTimer = new ElapsedTime();
+        shootTimer.reset();
+
+        while (opModeIsActive() && shootTimer.seconds() < durationSec) {
+            follower.update();
+
+            long elapsedMs = (long) shootTimer.milliseconds();
+            double currentTransferPwr;
+            double currentCNTPwr;
+            double activeTPS;
+
+            if (elapsedMs >= FOURTH_TIMING) {
+                currentTransferPwr = FOURTH_TRANSFER_POWER;
+                currentCNTPwr = FOURTH_CNT_POWER;
+                activeTPS = baseTPS + FOURTH_LAUNCH_VELOCITY;
+            } else if (elapsedMs >= TRD_TIMING) {
+                currentTransferPwr = TRD_TRANSFER_POWER;
+                currentCNTPwr = TRD_CNT_POWER;
+                activeTPS = baseTPS + TRD_LAUNCH_VELOCITY;
+            } else if (elapsedMs >= SND_TIMING) {
+                currentTransferPwr = SND_TRANSFER_POWER;
+                currentCNTPwr = SND_CNT_POWER;
+                activeTPS = baseTPS + SND_LAUNCH_VELOCITY;
+            } else {
+                currentTransferPwr = DEF_TRANSFER_POWER;
+                currentCNTPwr = DEF_CNT_POWER;
+                activeTPS = baseTPS;
+            }
+
+            transferMotor.setPower(currentTransferPwr);
+            contServo.setPower(currentCNTPwr);
+
+            updateFlywheel(dashTelemetry, activeTPS);
+        }
+
+        gateServo.setPosition(GATE_CLOSED_POS);
+        contServo.setPower(0.0);
+        transferMotor.setPower(0.0);
+        intakeMotor.setPower(0.0);
+    }
+
+    private void updateFlywheel(Telemetry dashTelemetry, double targetTPS) {
         double measuredTPS = launchMotor.getVelocity();
-        double appliedPower = pidfext.loopPIDF(launchMotor, SHOOTER_TPS, measuredTPS, KP, KI, KD, KF);
+        double appliedPower = (targetTPS > 0) ? pidfext.loopPIDF(launchMotor, targetTPS, measuredTPS, KP, KI, KD, KF) : 0.0;
+        launchMotor.setPower(appliedPower);
         launchMotor1.setPower(appliedPower);
 
         TelemetryPacket packet = new TelemetryPacket();
-        packet.put("Target TPS", SHOOTER_TPS);
+        packet.put("Target TPS", targetTPS);
         packet.put("Actual TPS", measuredTPS);
         packet.put("Flywheel Power", appliedPower);
         packet.put("Robot X", follower.pose().x());
         packet.put("Robot Y", follower.pose().y());
         FtcDashboard.getInstance().sendTelemetryPacket(packet);
 
-        dashTelemetry.addLine("no tip p2 auto running");
-        dashTelemetry.addData("target tps", "%.0f", SHOOTER_TPS);
-        dashTelemetry.addData("actual tps", "%.0f", measuredTPS);
-        dashTelemetry.addData("applied power", "%.3f", appliedPower);
-        dashTelemetry.addData("x", "%.2f", follower.pose().x());
-        dashTelemetry.addData("y", "%.2f", follower.pose().y());
-        dashTelemetry.addData("head", "%.1f deg", Math.toDegrees(follower.pose().heading()));
+        dashTelemetry.addLine("NoTipP2 Auto Running");
+        dashTelemetry.addData("Target TPS", "%.0f", targetTPS);
+        dashTelemetry.addData("Actual TPS", "%.0f", measuredTPS);
+        dashTelemetry.addData("Applied Power", "%.3f", appliedPower);
+        dashTelemetry.addData("Robot X", "%.2f", follower.pose().x());
+        dashTelemetry.addData("Robot Y", "%.2f", follower.pose().y());
+        dashTelemetry.addData("Heading", "%.1f deg", Math.toDegrees(follower.pose().heading()));
         dashTelemetry.update();
     }
 }

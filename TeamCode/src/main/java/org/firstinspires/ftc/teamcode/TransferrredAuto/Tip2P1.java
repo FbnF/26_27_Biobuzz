@@ -96,6 +96,24 @@ public class Tip2P1 extends LinearOpMode {
     public static double KD = 0.2;
     public static double KF = 17.4;
 
+    public static long SND_TIMING = 125;
+    public static long TRD_TIMING = 200;
+    public static long FOURTH_TIMING = 400;
+
+    public static double DEF_TRANSFER_POWER = 0.6;
+    public static double SND_TRANSFER_POWER = 0.7;
+    public static double TRD_TRANSFER_POWER = 0.6;
+    public static double FOURTH_TRANSFER_POWER = 0.7;
+
+    public static double DEF_CNT_POWER = 0.75;
+    public static double SND_CNT_POWER = 0.6;
+    public static double TRD_CNT_POWER = 0.5;
+    public static double FOURTH_CNT_POWER = 0.6;
+
+    public static double SND_LAUNCH_VELOCITY = 0.0;
+    public static double TRD_LAUNCH_VELOCITY = 0.0;
+    public static double FOURTH_LAUNCH_VELOCITY = 0.0;
+
     public static double GATE_CLOSED_POS = 0.16;
     public static double GATE_OPEN_POS = 0.35;
     public static double FLOWER_ACTIVE_POS = 0.0;
@@ -175,20 +193,7 @@ public class Tip2P1 extends LinearOpMode {
 
         if (isStopRequested()) return;
 
-        gateServo.setPosition(GATE_OPEN_POS);
-        contServo.setPower(CONT_SERVO_POWER);
-        transferMotor.setPower(SHOOT_TRANSFER_POWER);
-        intakeMotor.setPower(INTAKE_POWER);
-
-        ElapsedTime timer = new ElapsedTime();
-        timer.reset();
-        while (opModeIsActive() && timer.seconds() < 3.5) {
-            follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_VEL_1);
-        }
-
-        gateServo.setPosition(GATE_CLOSED_POS);
-        contServo.setPower(0.0);
+        executeShot(SHOOTER_VEL_1, 3.5, dashTelemetry);
 
         flowerServo1.setPosition(FLOWER_ACTIVE_POS);
         flowerServo2.setPosition(FLOWER_ACTIVE_POS);
@@ -201,6 +206,7 @@ public class Tip2P1 extends LinearOpMode {
             updateFlywheel(dashTelemetry, SHOOTER_VEL_1);
         }
 
+        ElapsedTime timer = new ElapsedTime();
         timer.reset();
         while (opModeIsActive() && timer.seconds() < 2.0) {
             follower.update();
@@ -218,21 +224,7 @@ public class Tip2P1 extends LinearOpMode {
             updateFlywheel(dashTelemetry, SHOOTER_VEL_2);
         }
 
-        gateServo.setPosition(GATE_OPEN_POS);
-        contServo.setPower(CONT_SERVO_POWER);
-        transferMotor.setPower(SHOOT_TRANSFER_POWER);
-        intakeMotor.setPower(INTAKE_POWER);
-
-        timer.reset();
-        while (opModeIsActive() && timer.seconds() < 3.5) {
-            follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_VEL_2);
-        }
-
-        gateServo.setPosition(GATE_CLOSED_POS);
-        contServo.setPower(0.0);
-        transferMotor.setPower(0.0);
-        intakeMotor.setPower(0.0);
+        executeShot(SHOOTER_VEL_2, 3.5, dashTelemetry);
 
         follower.follow(path3);
         while (opModeIsActive() && follower.isBusy()) {
@@ -274,21 +266,7 @@ public class Tip2P1 extends LinearOpMode {
             updateFlywheel(dashTelemetry, SHOOTER_VEL_2);
         }
 
-        gateServo.setPosition(GATE_OPEN_POS);
-        contServo.setPower(CONT_SERVO_POWER);
-        transferMotor.setPower(SHOOT_TRANSFER_POWER);
-        intakeMotor.setPower(INTAKE_POWER);
-
-        timer.reset();
-        while (opModeIsActive() && timer.seconds() < 3.5) {
-            follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_VEL_2);
-        }
-
-        gateServo.setPosition(GATE_CLOSED_POS);
-        contServo.setPower(0.0);
-        transferMotor.setPower(0.0);
-        intakeMotor.setPower(0.0);
+        executeShot(SHOOTER_VEL_2, 3.5, dashTelemetry);
 
         follower.follow(path7);
         while (opModeIsActive() && follower.isBusy()) {
@@ -311,6 +289,51 @@ public class Tip2P1 extends LinearOpMode {
             flowerServo1.setPosition(FLOWER_PASSIVE_POS);
             flowerServo2.setPosition(FLOWER_PASSIVE_POS);
         }
+    }
+
+    private void executeShot(double baseTPS, double durationSec, Telemetry dashTelemetry) {
+        gateServo.setPosition(GATE_OPEN_POS);
+        intakeMotor.setPower(INTAKE_POWER);
+
+        ElapsedTime shootTimer = new ElapsedTime();
+        shootTimer.reset();
+
+        while (opModeIsActive() && shootTimer.seconds() < durationSec) {
+            follower.update();
+
+            long elapsedMs = (long) shootTimer.milliseconds();
+            double currentTransferPwr;
+            double currentCNTPwr;
+            double activeTPS;
+
+            if (elapsedMs >= FOURTH_TIMING) {
+                currentTransferPwr = FOURTH_TRANSFER_POWER;
+                currentCNTPwr = FOURTH_CNT_POWER;
+                activeTPS = baseTPS + FOURTH_LAUNCH_VELOCITY;
+            } else if (elapsedMs >= TRD_TIMING) {
+                currentTransferPwr = TRD_TRANSFER_POWER;
+                currentCNTPwr = TRD_CNT_POWER;
+                activeTPS = baseTPS + TRD_LAUNCH_VELOCITY;
+            } else if (elapsedMs >= SND_TIMING) {
+                currentTransferPwr = SND_TRANSFER_POWER;
+                currentCNTPwr = SND_CNT_POWER;
+                activeTPS = baseTPS + SND_LAUNCH_VELOCITY;
+            } else {
+                currentTransferPwr = DEF_TRANSFER_POWER;
+                currentCNTPwr = DEF_CNT_POWER;
+                activeTPS = baseTPS;
+            }
+
+            transferMotor.setPower(currentTransferPwr);
+            contServo.setPower(currentCNTPwr);
+
+            updateFlywheel(dashTelemetry, activeTPS);
+        }
+
+        gateServo.setPosition(GATE_CLOSED_POS);
+        contServo.setPower(0.0);
+        transferMotor.setPower(0.0);
+        intakeMotor.setPower(0.0);
     }
 
     private void updateFlywheel(Telemetry dashTelemetry, double targetTPS) {
