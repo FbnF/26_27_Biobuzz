@@ -50,22 +50,23 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
     public static double kD = 0;
     public double kF = 17.25;
 
-    public static long sndTiming = 125;
-    public static long trdTiming = 200;
-    public static long fourthTiming = 350;
-    public static double defTransferPower = 0.6;
-    public static double sndTransferPower = 0.6;
-    public static double trdTransferPower = 0.6;
-    public static double fourthTransferPower = 0.8;
+    public static long sndTiming = 40; //TODO: test out 40
+    public static long trdTiming = 180;//TODO: test out 125
+    public static long fourthTiming = 250;//TODO: test out 320
+    public static long endTiming = 1200;
+    public static double defTransferPower = 0.5;//0.5
+    public static double sndTransferPower = 0.5;//0.5
+    public static double trdTransferPower = 0.5;//0.5
+    public static double fourthTransferPower = 0.7;//0.8
     public static double defCNTPower = 0.3;
-    public static double sndCNTPower = 0.3;
-    public static double trdCNTPower = 0.3;
-    public static double fourthCNTPower = 0.25;
+    public static double sndCNTPower = 0.3;//0.3
+    public static double trdCNTPower = 0.3;//0.3
+    public static double fourthCNTPower = 0.3;//0.25
 
 
-    public static double sndLaunchVelocity = 450;
-    public static double trdLaunchVelocity = 1100;
-    public static double fourthLaunchVelocity = 1700;
+    public static double sndLaunchVelocity = 0;//450
+    public static double trdLaunchVelocity = 0;//1100
+    public static double fourthLaunchVelocity =0;//1700
 
     //We need to tune PIDF before
 /*    public static double sndLaunchVelocity = 0;
@@ -133,7 +134,7 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
        // turretServo2 = hardwareMap.get(CRServo.class, "turretServo2");
         flowerServo1 = hardwareMap.get(Servo.class, "flowerServo1");
         flowerServo2 = hardwareMap.get(Servo.class, "flowerServo2");
-        gateServo.setPosition(0.16);
+        gateServo.setPosition(0.0);
         activeTPS = shooterTPS;
         pidfext.reset();
 
@@ -250,7 +251,13 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
         intakeMotor.setPower(intakePower);
         transferMotor.setPower(transferPower);
         if(isShooting){
-            if(shootTimer.milliseconds() >= fourthTiming){
+            if(shootTimer.milliseconds() >= endTiming) {
+                transferPower = defTransferPower;
+                contServoPower = defCNTPower;
+                activeTPS = shooterTPS;
+                gateServo.setPosition(0.0);
+                isShooting=false;
+            } else if(shootTimer.milliseconds() >= fourthTiming){
                 transferPower = fourthTransferPower;
                 contServoPower = fourthCNTPower;
                 activeTPS = shooterTPS+fourthLaunchVelocity;
