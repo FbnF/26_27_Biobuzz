@@ -95,7 +95,7 @@ public class Tip1REDP2 extends LinearOpMode {
     public static double EM_PARK_ROT = 270.0;
 
     public static double SHOOTER_TPS = 1145.0;
-    public static double KP = 46.0;
+    public static double KP = 300;
     public static double KI = 0.01;
     public static double KD = 0.2;
     public static double KF = 17.4;
@@ -221,7 +221,7 @@ public class Tip1REDP2 extends LinearOpMode {
 
         while (opModeIsActive() && waitTimer.seconds() < 3.0) {
             follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_TPS);
+            updateFlywheel(dashTelemetry, SHOOTER_TPS, false);
 
             if (limelight != null) {
                 try {
@@ -262,7 +262,7 @@ public class Tip1REDP2 extends LinearOpMode {
         follower.follow(path1);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_TPS);
+            updateFlywheel(dashTelemetry, SHOOTER_TPS, false);
         }
 
         flowerServo1.setPosition(FLOWER_ACTIVE_POS);
@@ -273,13 +273,13 @@ public class Tip1REDP2 extends LinearOpMode {
         follower.follow(path2);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_TPS);
+            updateFlywheel(dashTelemetry, SHOOTER_TPS, false);
         }
 
         follower.follow(path3);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_TPS);
+            updateFlywheel(dashTelemetry, SHOOTER_TPS, false);
         }
 
         flowerServo1.setPosition(FLOWER_PASSIVE_POS);
@@ -288,7 +288,7 @@ public class Tip1REDP2 extends LinearOpMode {
         follower.follow(path4);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_TPS);
+            updateFlywheel(dashTelemetry, SHOOTER_TPS, false);
         }
 
         executeShot(SHOOTER_TPS, 4.0, dashTelemetry);
@@ -296,7 +296,7 @@ public class Tip1REDP2 extends LinearOpMode {
         follower.follow(path5);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry, 0.0);
+            updateFlywheel(dashTelemetry, 0.0, false);
         }
     }
 
@@ -304,19 +304,19 @@ public class Tip1REDP2 extends LinearOpMode {
         follower.follow(emPath1);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry, 0.0);
+            updateFlywheel(dashTelemetry, 0.0, false);
         }
 
         follower.follow(emPath2);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry, 0.0);
+            updateFlywheel(dashTelemetry, 0.0, false);
         }
 
         follower.follow(emPath3);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_TPS);
+            updateFlywheel(dashTelemetry, SHOOTER_TPS, false);
         }
 
         executeShot(SHOOTER_TPS, 4.0, dashTelemetry);
@@ -324,19 +324,19 @@ public class Tip1REDP2 extends LinearOpMode {
         follower.follow(emPath4);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry, 0.0);
+            updateFlywheel(dashTelemetry, 0.0, false);
         }
 
         follower.follow(emPath5);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry, 0.0);
+            updateFlywheel(dashTelemetry, 0.0, false);
         }
 
         follower.follow(emPark);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry, 0.0);
+            updateFlywheel(dashTelemetry, 0.0, false);
         }
     }
 
@@ -376,7 +376,7 @@ public class Tip1REDP2 extends LinearOpMode {
             transferMotor.setPower(currentTransferPwr);
             contServo.setPower(currentCNTPwr);
 
-            updateFlywheel(dashTelemetry, activeTPS);
+            updateFlywheel(dashTelemetry, activeTPS, false);
         }
 
         gateServo.setPosition(GATE_CLOSED_POS);
@@ -385,19 +385,21 @@ public class Tip1REDP2 extends LinearOpMode {
         intakeMotor.setPower(0.0);
     }
 
-    private void updateFlywheel(Telemetry dashTelemetry, double targetTPS) {
+    private void updateFlywheel(Telemetry dashTelemetry, double targetTPS, boolean isSendingToDash) {
         double measuredTPS = launchMotor.getVelocity();
         double appliedPower = (targetTPS > 0) ? pidfext.loopPIDF(launchMotor, targetTPS, measuredTPS, KP, KI, KD, KF) : 0.0;
         launchMotor.setPower(appliedPower);
         launchMotor1.setPower(appliedPower);
 
-        TelemetryPacket packet = new TelemetryPacket();
-        packet.put("Target TPS", targetTPS);
-        packet.put("Actual TPS", measuredTPS);
-        packet.put("Flywheel Power", appliedPower);
-        packet.put("Robot X", follower.pose().x());
-        packet.put("Robot Y", follower.pose().y());
-        FtcDashboard.getInstance().sendTelemetryPacket(packet);
+        if(isSendingToDash){
+            TelemetryPacket packet = new TelemetryPacket();
+            packet.put("Target TPS", targetTPS);
+            packet.put("Actual TPS", measuredTPS);
+            packet.put("Flywheel Power", appliedPower);
+            packet.put("Robot X", follower.pose().x());
+            packet.put("Robot Y", follower.pose().y());
+            FtcDashboard.getInstance().sendTelemetryPacket(packet);
+        }
 
         dashTelemetry.addLine("Tip1REDP2 Auto Running");
         dashTelemetry.addData("Target TPS", "%.0f", targetTPS);
