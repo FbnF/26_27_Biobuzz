@@ -33,8 +33,8 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
     private DcMotorEx intakeMotor;
 
     //These are axom servos.
-  //  private CRServo turretServo1;
-   // private CRServo turretServo2;
+   private CRServo turretServo1;
+   private CRServo turretServo2;
 
     private Servo gateServo;
     private Servo flowerServo1;
@@ -77,10 +77,10 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
     // At 76 inches the shooterTPS would be 1200;
     public static double MAX_TPS = 2800;
 
-    public static double flowerServo1ActivePos = 0;
+    public static double flowerServo1ActivePos = 0.9;
     public static double flowerServo2ActivePos = 0;
 
-    public static double flowerServo1PassPos = 1;
+    public static double flowerServo1PassPos = 0;
     public static double flowerServo2PassPos = 1;
     private double intakePower;
     private double transferPower;
@@ -130,9 +130,10 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
 
         //Continous servo - boot kicker
         contServo = hardwareMap.get(CRServo.class, "contServo");
-      //  turretServo1 = hardwareMap.get(CRServo.class, "turretServo1");
-       // turretServo2 = hardwareMap.get(CRServo.class, "turretServo2");
+        turretServo1 = hardwareMap.get(CRServo.class, "turretServo1");
+        turretServo2 = hardwareMap.get(CRServo.class, "turretServo2");
         flowerServo1 = hardwareMap.get(Servo.class, "flowerServo1");
+        flowerServo1.setDirection(Servo.Direction.REVERSE);
         flowerServo2 = hardwareMap.get(Servo.class, "flowerServo2");
         gateServo.setPosition(0.0);
         activeTPS = shooterTPS;
@@ -156,9 +157,9 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
         lastLoopNanos = now;
 
         follower.manual(
-                -gamepad1.left_stick_y,
-                gamepad1.left_stick_x,
-                gamepad1.right_stick_x
+                -gamepad1.left_stick_y*0.7,
+                -gamepad1.left_stick_x*0.7,
+                -gamepad1.right_stick_x*0.7
         );
 
 
@@ -177,20 +178,13 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
         }
 
         if(gamepad1.dpadUpWasPressed()){
-            kF += 0.25;
+            flowerServo1.setPosition(flowerServo1.getPosition()+0.05);
         }
         if(gamepad1.dpadDownWasPressed()){
-            kF -= 0.25;
+            flowerServo1.setPosition(flowerServo1.getPosition()-0.05);
         }
 
 
-        if(gamepad1.dpadRightWasPressed()){
-            kP += 0.25;
-        }
-
-        if(gamepad1.dpadRightWasPressed()){
-            kP -= 0.25;
-        }
 
 
         logger.record();
@@ -235,16 +229,16 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
             activePower += 0.05;
         }
         //We can enable after proper cable solution is found.
-       // turretServo1.setPower(gamepad2.left_stick_x);
-     //   turretServo1.setPower(gamepad2.left_stick_x);
+       turretServo1.setPower(gamepad2.left_stick_x);
+        turretServo2.setPower(gamepad2.left_stick_x);
 
         if(gamepad2.aWasPressed()){
             flowerServo1.setPosition(flowerServo1ActivePos);
-            flowerServo2.setPosition(flowerServo2ActivePos);
+            //flowerServo2.setPosition(flowerServo2ActivePos);
         }
         if(gamepad2.bWasPressed()){
             flowerServo1.setPosition(flowerServo1PassPos);
-            flowerServo2.setPosition(flowerServo2PassPos);
+            //flowerServo2.setPosition(flowerServo2PassPos);
         }
 
         contServo.setPower(contServoPower);
@@ -292,7 +286,7 @@ public class ManualTeleopTuningMasterSlaveExtPIDF extends OpMode {
             FtcDashboard.getInstance().sendTelemetryPacket(packet);
             logTimer.reset();
         }
-
+        telemetry.addData("ServoPos", flowerServo1.getPosition());
         telemetry.addData("TPS", activeTPS);
         telemetry.addData("Power", appliedPower);
         telemetry.addData("P", kP);
