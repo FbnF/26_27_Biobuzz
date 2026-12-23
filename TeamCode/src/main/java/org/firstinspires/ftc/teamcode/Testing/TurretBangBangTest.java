@@ -43,7 +43,7 @@ public class TurretBangBangTest extends LinearOpMode {
 
         if (isStopRequested() || turretMotor == null) return;
 
-        turretService.initTurret(turretMotor, turretServoMotor);
+        //turretService.initTurret(tu);
 
         try {
             while (opModeIsActive()) {
@@ -76,16 +76,16 @@ public class TurretBangBangTest extends LinearOpMode {
                 telemetry.addLine("---- Turret Bang-Bang ----");
                 telemetry.addData("Target Angle (rad)", "%.3f", targetAngle);
                 telemetry.addData("Step (rad)", "%.3f", step);
-                telemetry.addData("Target Ticks", turretService.getTargetTicks());
-                telemetry.addData("Current Ticks", turretService.getCurrentTicks());
-                telemetry.addData("Error", turretService.getTargetTicks() - turretService.getCurrentTicks());
+                //telemetry.addData("Target Ticks", turretService.getTargetTicks());
+                //telemetry.addData("Current Ticks", turretService.getCurrentTicks());
+                //telemetry.addData("Error", turretService.getTargetTicks() - turretService.getCurrentTicks());
                 telemetry.addData("At Target", turretService.atTarget());
                 telemetry.addLine();
-                telemetry.addData("POWER", "%.2f", TurretConfig.BANG_BANG_POWER);
-                telemetry.addData("DEADBAND", "%.1f", TurretConfig.BANG_BANG_DEADBAND);
-                telemetry.addData("HYSTERESIS", "%.1f", TurretConfig.BANG_BANG_HYSTERESIS);
-                telemetry.addData("TICKS_PER_RADIAN", "%.1f", TurretConfig.TICKS_PER_RADIAN);
-                telemetry.update();
+               // telemetry.addData("POWER", "%.2f", TurretConfig.BANG_BANG_POWER);
+              //  telemetry.addData("DEADBAND", "%.1f", TurretConfig.BANG_BANG_DEADBAND);
+               // telemetry.addData("HYSTERESIS", "%.1f", TurretConfig.BANG_BANG_HYSTERESIS);
+                //telemetry.addData("TICKS_PER_RADIAN", "%.1f", TurretConfig.TICKS_PER_RADIAN);
+                //telemetry.update();
             }
         } finally {
             turretService.stopTurret();

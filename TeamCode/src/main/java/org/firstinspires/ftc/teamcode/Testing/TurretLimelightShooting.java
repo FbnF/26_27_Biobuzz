@@ -73,7 +73,7 @@ public class TurretLimelightShooting extends LinearOpMode {
         visionService.start(hardwareMap);
 
         if (turretMotor != null) {
-            turretService.initTurret(turretMotor);
+            //turretService.initTurret(turretMotor);
         }
 
         waitForStart();
@@ -154,7 +154,7 @@ public class TurretLimelightShooting extends LinearOpMode {
                 packet.put("Target TPS", targetTPS);
                 packet.put("Actual TPS", actualTPS);
                 packet.put("Target Angle (Rad)", targetAngle);
-                packet.put("Turret Angle Error (Rad)", (targetAngle - (turretService.getCurrentTicks() / TurretConfig.TICKS_PER_RADIAN)));
+                //packet.put("Turret Angle Error (Rad)", (targetAngle - (turretService.getCurrentTicks() / TurretConfig.TICKS_PER_RADIAN)));
                 FtcDashboard.getInstance().sendTelemetryPacket(packet);
 
                 dashTelemetry.addLine("turret limelight tracking");
@@ -164,7 +164,7 @@ public class TurretLimelightShooting extends LinearOpMode {
                 dashTelemetry.addData("target tps", "%.1f (offset: %.1f)", targetTPS, MANUAL_TPS_OFFSET);
                 dashTelemetry.addData("actual tps", "%.1f", actualTPS);
                 dashTelemetry.addData("target angle", "%.3f rad (offset: %.3f)", targetAngle, MANUAL_ANGLE_OFFSET);
-                dashTelemetry.addData("turret ticks", turretService.getCurrentTicks());
+                //dashTelemetry.addData("turret ticks", turretService.getCurrentTicks());
                 dashTelemetry.addData("at target", turretService.atTarget());
                 dashTelemetry.update();
             }

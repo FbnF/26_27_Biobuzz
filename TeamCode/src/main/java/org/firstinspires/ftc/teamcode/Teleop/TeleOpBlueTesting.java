@@ -43,7 +43,7 @@ public class TeleOpBlueTesting extends OpMode {
     private DcMotorEx transferMotor;
     private DcMotorEx intakeMotor;
 
-    //These are axom servos.
+    //These are axon servos.
    private CRServo turretServo1;
    private CRServo turretServo2;
 
