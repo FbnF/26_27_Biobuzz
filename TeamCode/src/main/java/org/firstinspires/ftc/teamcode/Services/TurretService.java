@@ -1,37 +1,22 @@
 package org.firstinspires.ftc.teamcode.Services;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.Config.TurretConfig;
 
-/**
- * Turret control service.
- *
- * Uses the PID controller from LimelightTurret: P for the main correction,
- * I (only near the target) to overcome stiction, and D to damp overshoot.
- * The error is derived from the turret encoder angle instead of Limelight tx.
- */
-@Config
+
 public class TurretService {
 
-    // PID tuning (ported from LimelightTurret)
-    public static double KP = 0.0001;
-    public static double KI = 0.0;
-    public static double KD = 0.0;
+    //ALL THE CONFIG IS IN TurretConfig, look there for the configuration stuff.
 
-    public static double ANGLE_TOLERANCE_DEG = 0.25;
-    public static double INTEGRAL_ACTIVE_ZONE_DEG = 10.0; // Only accumulate integral within 10 degrees
-    public static double MAX_POWER = 0.8;
-    public static double MAX_I_POWER = 0.25; // Anti-windup max integral power contribution
+    private CRServo TurretServo1;
+    private CRServo TurretServo2;
 
-    // Encoder positive power already turns toward positive angles. Flip if the gearing reverses it.
-    public static boolean INVERT_TURRET_DIRECTION = false;
-
-    private DcMotorEx turretMotor;
+    private DcMotorEx TurretEncoderMotor;
 
     private int targetTicks = 0;
     private double targetAngle = 0.0;
@@ -41,18 +26,18 @@ public class TurretService {
     private boolean pidInitialized = false;
     private final ElapsedTime pidTimer = new ElapsedTime();
 
-    private double absPosition = 0;
     private boolean turretInitialized = false;
 
-    public void initTurret(DcMotorEx motor) {
-        turretMotor = motor;
-        if (turretMotor != null) {
-            turretMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-            turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-            turretMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-            turretMotor.setPower(0);
-        }
 
+
+
+
+    public void initTurret(CRServo servo1, CRServo servo2, DcMotorEx encoderMotor) {
+        TurretServo1 = servo1;
+        TurretServo2 = servo2;
+        TurretEncoderMotor = encoderMotor;
+        TurretServo2.setPower(0);
+        TurretServo1.setPower(0);
         targetTicks = 0;
         targetAngle = 0.0;
         resetPid();
@@ -60,29 +45,17 @@ public class TurretService {
         turretInitialized = true;
     }
 
-    /**
-     * Kept for existing callers. The turret is both driven and measured with the encoder motor.
-     */
-    public void initTurret(DcMotorEx motor, DcMotorEx unusedServoMotor) {
-        initTurret(motor);
-    }
-
-    public double getNewPosition(double positionChange) {
-        absPosition = absPosition - positionChange;
-        return absPosition;
-    }
-
     public void setTargetAngle(double radians) {
         double clamped = Math.max(TurretConfig.min, Math.min(TurretConfig.max, radians));
-
         if (Math.abs(clamped - targetAngle) > 1e-9) {
             resetPid();
         }
         targetAngle = clamped;
-        setTargetTicks((int) Math.round(clamped * TurretConfig.TICKS_PER_RADIAN));
+        setTargetTicks((int) Math.round(targetAngle * TurretConfig.TICKS_PER_RADIAN));
     }
 
     public void setTargetTicks(int ticks) {
+        //the Math.round will give a long, the (int) is there to convert it. Do not remove
         int minTicks = (int) Math.round(TurretConfig.min * TurretConfig.TICKS_PER_RADIAN);
         int maxTicks = (int) Math.round(TurretConfig.max * TurretConfig.TICKS_PER_RADIAN);
         if (ticks < minTicks) {
@@ -96,47 +69,55 @@ public class TurretService {
 
 
     public void updateTurret() {
-        if (turretMotor == null) {
-            return;
-        }
-
         double dt = pidTimer.seconds();
         pidTimer.reset();
 
-        double currentAngle = turretMotor.getCurrentPosition() / TurretConfig.TICKS_PER_RADIAN;
+        double currentAngle = TurretEncoderMotor.getCurrentPosition() / TurretConfig.TICKS_PER_RADIAN;
         double error = Math.toDegrees(targetAngle - currentAngle);
         double absError = Math.abs(error);
 
         double power;
-        if (absError <= ANGLE_TOLERANCE_DEG) {
+        if (absError <= TurretConfig.ANGLE_TOLERANCE_DEG) {
             power = 0.0;
             integralSum = 0.0;
             lastError = error;
-        } else {            if (pidInitialized && Math.copySign(1.0, error) != Math.copySign(1.0, lastError)) {
+        } else {
+            if (pidInitialized && Math.copySign(1.0, error) != Math.copySign(1.0, lastError)) {
+                //artifically resetting integral so that when the previous error doesn't have impact future ones,
             integralSum = 0.0;
         }
 
-            double pTerm = error * KP;
 
-            if (absError > ANGLE_TOLERANCE_DEG && absError < INTEGRAL_ACTIVE_ZONE_DEG  && dt <= 0) {
+            //pid controller, use this to actually run the turret incase of like overshoot/slow turrent rotation speeds.
+            double pTerm = error * TurretConfig.Kp;
+
+            if (absError > TurretConfig.ANGLE_TOLERANCE_DEG && absError < TurretConfig.INTEGRAL_ACTIVE_ZONE_DEG  && dt > 0) {
                 integralSum += error * dt;
             }
-            double iTerm = Range.clip(integralSum * KI, -MAX_I_POWER, MAX_I_POWER);
+            double iTerm = Range.clip(integralSum * TurretConfig.Ki, -TurretConfig.MAX_I_POWER, TurretConfig.MAX_I_POWER);
 
             double dTerm = 0.0;
             if (pidInitialized && dt > 0) {
-                dTerm = ((error - lastError) / dt) * KD;
+                dTerm = ((error - lastError) / dt) * TurretConfig.Kd;
             }
 
-            power = Range.clip(pTerm + iTerm + dTerm, -MAX_POWER, MAX_POWER);
+            power = Range.clip(pTerm + iTerm + dTerm, -TurretConfig.MAX_POWER, TurretConfig.MAX_POWER);
 
         }
 
-        turretMotor.setPower(INVERT_TURRET_DIRECTION ? -power : power);
+
+        //The power is being inverted here because when tuning I want you to be able to change it on the fly. (also the compact if statements I really likes)
+        TurretServo1.setPower(TurretConfig.INVERT_TURRET_DIRECTION ? -power : power);
+        TurretServo2.setPower(TurretConfig.INVERT_TURRET_DIRECTION ? -power : power);
         lastError = error;
         pidInitialized = true;
     }
 
+
+
+
+
+    //Does exactly what is says it does.
     private void resetPid() {
         integralSum = 0.0;
         lastError = 0.0;
@@ -144,18 +125,18 @@ public class TurretService {
     }
 
     public void stopTurret() {
-        if (turretMotor != null) {
-            turretMotor.setPower(0);
-        }
+        TurretServo2.setPower(0);
+        TurretServo1.setPower(0);
         resetPid();
     }
 
+
+
+
+    //Might have to rethink this function.
     public boolean atTarget() {
-        if (turretMotor == null) {
-            return false;
-        }
-        double currentAngle = turretMotor.getCurrentPosition() / TurretConfig.TICKS_PER_RADIAN;
-        return Math.abs(Math.toDegrees(targetAngle - currentAngle)) <= ANGLE_TOLERANCE_DEG;
+        double currentAngle = TurretEncoderMotor.getCurrentPosition() / TurretConfig.TICKS_PER_RADIAN;
+        return Math.abs(Math.toDegrees(targetAngle - currentAngle)) <= TurretConfig.ANGLE_TOLERANCE_DEG;
     }
 
     public int getTargetTicks() {
@@ -163,9 +144,13 @@ public class TurretService {
     }
 
     public int getCurrentTicks() {
-        return turretMotor != null ? turretMotor.getCurrentPosition() : 0;
+        //Probably not reading this correctly idk.
+
+        return TurretEncoderMotor.getCurrentPosition();
     }
 
+
+    //helper functions to help us later ig
     public double getTargetAngle() {
         return targetAngle;
     }
@@ -174,19 +159,27 @@ public class TurretService {
         return turretInitialized;
     }
 
-    public double GetRotationAngle(double targetX, double targetY) {
-        double itargetX = -targetX;
-        if (itargetX == 0.0 && targetY == 0.0) {
+
+    // This is currently setup for a robot c
+
+    //https://www.desmos.com/calculator/zo74h63iup?lang=en
+    public double GetRotationAngle(double robotX, double robotY, boolean isRed) {
+        double diffX = Math.abs(isRed ? TurretConfig.RED_HIVE_X : TurretConfig.BLUE_HIVE_X - robotX);
+        double diffY = Math.abs(isRed ? TurretConfig.RED_HIVE_Y : TurretConfig.BLUE_HIVE_Y - robotY);
+
+
+        //Idk why this would ever happen can probably be removed but here it is just in case
+        if (diffX == 0.0 && diffY == 0.0) {
             return TurretConfig.min;
         }
-        double angleOfHive = Math.atan2(itargetX, targetY);
+
+
+        double angleOfHive = Math.atan2(diffX, diffY);
         if (angleOfHive < TurretConfig.min) {
             return TurretConfig.min;
         }
-        if (angleOfHive > TurretConfig.max) {
-            return TurretConfig.max;
-        }
-        return angleOfHive;
+
+        return Math.min(angleOfHive, TurretConfig.max);
     }
 
 }
