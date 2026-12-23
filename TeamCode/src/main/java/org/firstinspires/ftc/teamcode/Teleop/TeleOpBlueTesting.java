@@ -5,6 +5,7 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -12,10 +13,16 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.DistanceSensor;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.robotcontroller.external.samples.SensorGoBildaPinpoint;
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.Config.NEWShooterConfig;
+import org.firstinspires.ftc.teamcode.Services.LedService;
 import org.firstinspires.ftc.teamcode.Services.LoggingService;
 import org.firstinspires.ftc.teamcode.Services.ShooterService;
 import org.firstinspires.ftc.teamcode.Services.extPIDF;
@@ -42,8 +49,15 @@ public class TeleOpBlueTesting extends OpMode {
 
     private Servo gateServo;
     private Servo flowerServo1;
-    private Servo flowerServo2;
+
+    private Servo puckLight1;
+    private Servo puckLight2;
+    private Servo puckLight3;
     private CRServo contServo;
+
+    private DistanceSensor distanceSensor;
+
+    private GoBildaPinpointDriver pinpoint;
 
     //We can try the auto tune thing first.
     //If that doesn't work we can also tune it manually.
@@ -81,7 +95,6 @@ public class TeleOpBlueTesting extends OpMode {
 
     private boolean isShooting;
     private double activeTPS;
-    private double activePower = 0.5;
 
     private final ElapsedTime shootTimer = new ElapsedTime();
     private final ElapsedTime logTimer = new ElapsedTime();
@@ -91,6 +104,7 @@ public class TeleOpBlueTesting extends OpMode {
     private final LoggingService logger = new LoggingService();
     private final extPIDF pidfext = new extPIDF();
 
+    LedService ledService = LedService.getInstance();
 
     // Power actually applied to the launch motors (last loop).
     private double appliedPower = 0;
@@ -99,14 +113,21 @@ public class TeleOpBlueTesting extends OpMode {
     private long lastLoopNanos = 0;
     private double loopMs = 0;
 
+    boolean fourPollen;
+    boolean atSpeed;
+
     @Override
     public void init() {
+        //pinpoint.resetPosAndIMU();
         follower = Constants.create(hardwareMap);
+
         follower.setPose(new Pose(132.8 ,9.3,90));
+        //pinpoint.setPosition(new Pose2D(DistanceUnit.INCH,132.8 ,9.3, AngleUnit.DEGREES,90));
 
         //Port 3 control hub, with the encoder
         //Yellow launch motor
         launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
+        //pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
 
         //Bare launch motor
         launchMotor1 = hardwareMap.get(DcMotorEx.class, "launchMotor1");
@@ -124,13 +145,18 @@ public class TeleOpBlueTesting extends OpMode {
         //Servo for the gate
         gateServo = hardwareMap.get(Servo.class, "gateServo");
 
+        //lights
+        puckLight1 = hardwareMap.get(Servo.class, "puckLight1");
+        puckLight2 = hardwareMap.get(Servo.class, "puckLight2");
+        puckLight3 = hardwareMap.get(Servo.class, "puckLight3");
+        distanceSensor = hardwareMap.get(DistanceSensor.class, "distanceSensor");
+
         //Continous servo - boot kicker
         contServo = hardwareMap.get(CRServo.class, "contServo");
         turretServo1 = hardwareMap.get(CRServo.class, "turretServo1");
         turretServo2 = hardwareMap.get(CRServo.class, "turretServo2");
         flowerServo1 = hardwareMap.get(Servo.class, "flowerServo1");
         flowerServo1.setDirection(Servo.Direction.REVERSE);
-        flowerServo2 = hardwareMap.get(Servo.class, "flowerServo2");
         gateServo.setPosition(0.0);
         activeTPS = ShooterService.getInstance().calculateInterprolateValue(
                 distance(follower.pose().x(),follower.pose().y()),
@@ -156,6 +182,13 @@ public class TeleOpBlueTesting extends OpMode {
         if (lastLoopNanos != 0) loopMs = (now - lastLoopNanos) / 1e6;
         lastLoopNanos = now;
         controls();
+        boolean flywheelActive = activeTPS > 0;
+        boolean atSpeed = Math.abs(activeTPS - launchMotor.getVelocity()) <= 10;
+
+        ledService.runLEDS(
+                puckLight1, puckLight2,puckLight3,
+                flywheelActive,atSpeed,isShooting,fourPollen
+        );
         follower.manual(
                 -gamepad1.left_stick_y*0.7,
                 -gamepad1.left_stick_x*0.7,
@@ -252,6 +285,8 @@ public class TeleOpBlueTesting extends OpMode {
         }
         telemetry.addData("Distance in Inches: ", distance(follower.pose().x(),follower.pose().y()));
         telemetry.addData("Pose: ", follower.pose());
+        //telemetry.addData("Distance in Inches: ", distance(pinpoint.getPosX(DistanceUnit.INCH),pinpoint.getPosY(DistanceUnit.INCH)));
+        //telemetry.addData("Pose: ", pinpoint.getPosition());
         telemetry.addData("TPS: ", activeTPS);
         telemetry.addData("TransferPower: ", transferPower);
         telemetry.addData("ContPower: ", contServoPower);
@@ -260,22 +295,8 @@ public class TeleOpBlueTesting extends OpMode {
     }
 
     public void controls(){
+        intakeControls();
 
-        if(gamepad2.rightTriggerWasPressed()&&isShooting){
-            intakePower = 1;
-            transferPower = defTransferPower;
-        }else if(gamepad2.rightTriggerWasPressed()&&!isShooting){
-            intakePower = 1;
-            transferPower = 0.8;
-        }
-        if(gamepad2.leftTriggerWasPressed()){
-            intakePower = 0.0;
-            transferPower = defTransferPower;
-        }
-        if(gamepad2.leftBumperWasPressed()){
-            intakePower = -0.9;
-            transferPower = -1;
-        }
         if(gamepad2.xWasPressed()){
             gateServo.setPosition(0.0);
             contServoPower = 0.0;
@@ -302,6 +323,38 @@ public class TeleOpBlueTesting extends OpMode {
 
         }
     }
+    public void intakeControls(){
+        if (!fourPollen) {
+            if (gamepad2.rightTriggerWasPressed() && !isShooting) {
+                intakePower = 1;
+                transferPower = 0.8;
+            }
+        }else {
+            intakePower = 0;
+        }
+        if (gamepad2.rightTriggerWasPressed() && isShooting) {
+            intakePower = 1;
+            transferPower = defTransferPower;
+        }
+
+        if (distanceSensor.getDistance(DistanceUnit.MM) < 10){
+            intakePower=0.0;
+            fourPollen=true;
+        } else{
+            intakePower=1.0;
+            fourPollen=false;
+        }
+
+        if(gamepad2.leftTriggerWasPressed()){
+            intakePower = 0.0;
+            transferPower = defTransferPower;
+        }
+        if(gamepad2.leftBumperWasPressed()){
+            intakePower = -0.9;
+            transferPower = -1;
+        }
+    }
+
     public double distance(double X, double Y){
         return Math.sqrt(Math.pow((62.33-X), 2)+ Math.pow((42.9-Y), 2)); // real target pose is (84.17,70.52)
     }

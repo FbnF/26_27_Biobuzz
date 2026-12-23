@@ -31,9 +31,9 @@ public class TurretRotationTuning extends OpMode {
 
     private int deltaT;
 
-    private final double initialX = 0;
-    private final double initialY = 0;
-    private final double initialTheta = 0.0;
+    private final double initialX = 132.8;
+    private final double initialY = 9.3;
+    private final double initialTheta = 90;
 
     private double deltaDist = 0.4;
     private double deltaTheta = 0.005;
