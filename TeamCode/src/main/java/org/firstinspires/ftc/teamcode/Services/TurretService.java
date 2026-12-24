@@ -45,6 +45,7 @@ public class TurretService {
         turretServo2 = servo2;
         turretEncoder = analogEncoder;
         limelight = LL;
+        limelight.pipelineSwitch(2);
         stopTurret();
         startAngle = wrap(getEncoderRad() - TurretConfig.ZERO_OFFSET_RAD) * TurretConfig.gearRatio;
         startCounts = quadEncoder.getCurrentPosition();
