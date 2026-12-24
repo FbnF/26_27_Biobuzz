@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.Services;
 
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -14,6 +16,13 @@ public class TurretService {
     private CRServo turretServo2;
     private AnalogInput turretEncoder;
 
+    private LLResult result;
+
+    private double targetX;
+    private double targetY;
+
+    private Limelight3A limelight;
+
     private double targetAngle = 0.0;    // turret radians, 0 = forward, CCW positive
     private double turretAngle = 0.0;    // turret radians, tracked across encoder wraps
     private DcMotorEx quadEncoder;       // motor port that the A/B wires are plugged into
@@ -27,13 +36,15 @@ public class TurretService {
     private boolean turretInitialized = false;
     private double lastPower = 0.0;
 
+    private boolean isRedSide;
+
     /** Start the turret near forward: analog only knows its place within one encoder turn. */
-    public void initTurret(CRServo servo1, CRServo servo2, AnalogInput analogEncoder, DcMotorEx quad) {
+    public void initTurret(CRServo servo1, CRServo servo2, AnalogInput analogEncoder, DcMotorEx quad, Limelight3A LL, boolean isRed) {
         quadEncoder = quad;
         turretServo1 = servo1;
         turretServo2 = servo2;
         turretEncoder = analogEncoder;
-
+        limelight = LL;
         stopTurret();
         startAngle = wrap(getEncoderRad() - TurretConfig.ZERO_OFFSET_RAD) * TurretConfig.gearRatio;
         startCounts = quadEncoder.getCurrentPosition();
@@ -44,6 +55,15 @@ public class TurretService {
         filteredVelocity = 0.0;
         timer.reset();
         turretInitialized = true;
+        isRedSide = isRed;
+        if(isRed){
+            //The non 2 positions are audience side
+            targetX = TurretConfig.RED_HIVE_X;
+            targetY = TurretConfig.RED_HIVE_Y;
+        } else{
+            targetX = TurretConfig.BLUE_HIVE_X_2;
+            targetY = TurretConfig.BLUE_HIVE_Y_2;
+        }
     }
 
     public void setTargetAngle(double radians) {
@@ -65,6 +85,36 @@ public class TurretService {
 
         double dt = timer.seconds();
         timer.reset();
+
+        result = limelight.getLatestResult();
+
+        if(result.isValid()){
+            for (int i = 0; i < TurretConfig.BLUE_HIVE_T1.length -1; i++) {
+
+                if(!isRedSide){
+                    if(result.getFiducialResults().get(0).getFiducialId() == TurretConfig.BLUE_HIVE_T1[i]){
+                        targetX = TurretConfig.BLUE_HIVE_X;
+                        targetY = TurretConfig.BLUE_HIVE_Y;
+                    }
+
+                    if(result.getFiducialResults().get(0).getFiducialId() == TurretConfig.BLUE_HIVE_T2[i]){
+                        targetX = TurretConfig.BLUE_HIVE_X_2;
+                        targetY = TurretConfig.BLUE_HIVE_Y_2;
+                    }
+                } else{
+                    if(result.getFiducialResults().get(0).getFiducialId() == TurretConfig.RED_HIVE_T1[i]){
+                        targetX = TurretConfig.RED_HIVE_X;
+                        targetY = TurretConfig.RED_HIVE_Y;
+                    }
+
+                    if(result.getFiducialResults().get(0).getFiducialId() == TurretConfig.RED_HIVE_T2[i]){
+                        targetX = TurretConfig.RED_HIVE_X_2;
+                        targetY = TurretConfig.RED_HIVE_Y_2;
+                    }
+                }
+
+            }
+        }
 
         // Starting angle from analog, plus movement counted by quadrature
         double encoderTurns = getQuadCounts() / TurretConfig.QUAD_COUNTS_PER_REV;
@@ -165,9 +215,9 @@ public class TurretService {
         return turretInitialized;
     }
 
-    public double getRotationAngle(double robotX, double robotY, double robotHeading, boolean isRed) {
-        double dx = (isRed ? TurretConfig.RED_HIVE_X : TurretConfig.BLUE_HIVE_X) - robotX;
-        double dy = (isRed ? TurretConfig.RED_HIVE_Y : TurretConfig.BLUE_HIVE_Y) - robotY;
+    public double getRotationAngle(double robotX, double robotY, double robotHeading) {
+        double dx = targetX - robotX;
+        double dy = targetY - robotY;
 
         if (dx == 0.0 && dy == 0.0) {
             return 0.0;

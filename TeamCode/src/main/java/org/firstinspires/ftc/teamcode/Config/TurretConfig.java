@@ -2,6 +2,8 @@ package org.firstinspires.ftc.teamcode.Config;
 
 import com.acmerobotics.dashboard.config.Config;
 
+import java.util.ArrayList;
+
 @Config
 public final class TurretConfig {
     // Starting values, tune on the robot
@@ -33,10 +35,33 @@ public final class TurretConfig {
     public static double max = Math.toRadians(105.0);
     public static double REAR_HYSTERESIS_DEG = 10.0;
 
-    public static double RED_HIVE_X = 0.0;     // still a placeholder
-    public static double RED_HIVE_Y = 0.0;
-    public static double BLUE_HIVE_X = 81.24;
-    public static double BLUE_HIVE_Y = 72.83;
+
+
+    public static int[] BLUE_HIVE_T1 = new int[]{
+            38,39,40,41
+    };
+    public static int[] BLUE_HIVE_T2 = new int[]{
+            42,43,44,45
+    };
+    public static int[] RED_HIVE_T1= new int[]{
+            34,35,36,37
+    };
+
+    public static int[] RED_HIVE_T2= new int[]{
+            30,31,32,33
+    };
+
+
+    public static double RED_HIVE_X = 57.99;     // still a placeholder
+    public static double RED_HIVE_Y = 51.06;
+    public static double RED_HIVE_X_2 = 57.99;     // still a placeholder
+    public static double RED_HIVE_Y_2 = 88.38;
+    public static double BLUE_HIVE_X = 84.18;
+
+    public static double BLUE_HIVE_Y = 52.93;
+    public static double BLUE_HIVE_X_2 = 84.18;
+
+    public static double BLUE_HIVE_Y_2 = 88.02;
 
     public static final double radius = 2.23607;
 }
