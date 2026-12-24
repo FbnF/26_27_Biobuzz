@@ -11,7 +11,7 @@ public final class TurretConfig {
     public static double VELOCITY_FILTER = 0.3; // 0..1, lower = smoother
 
     public static double ANGLE_TOLERANCE_DEG = 1.5;
-    public static double MAX_POWER = 0.3;      // raise once it behaves
+    public static double MAX_POWER = 0.4;      // raise once it behaves
 
     public static boolean INVERT_TURRET_DIRECTION = true;
     public static boolean INVERT_SERVO2_DIRECTION = false;
@@ -29,8 +29,8 @@ public final class TurretConfig {
     public static double gearRatio = 23.0 / 87.0;
 
     // Turret travel limits in radians (0 = forward)
-    public static double min = Math.toRadians(-170.0);
-    public static double max = Math.toRadians(170.0);
+    public static double min = Math.toRadians(-180.0);
+    public static double max = Math.toRadians(105.0);
     public static double REAR_HYSTERESIS_DEG = 10.0;
 
     public static double RED_HIVE_X = 0.0;     // still a placeholder
