@@ -55,7 +55,7 @@ public class TeleOpBlueTesting extends OpMode {
     private Servo puckLight3;
     private CRServo contServo;
 
-    private DistanceSensor distanceSensor;
+    //private DistanceSensor distanceSensor;
 
     private GoBildaPinpointDriver pinpoint;
 
@@ -149,7 +149,7 @@ public class TeleOpBlueTesting extends OpMode {
         puckLight1 = hardwareMap.get(Servo.class, "puckLight1");
         puckLight2 = hardwareMap.get(Servo.class, "puckLight2");
         puckLight3 = hardwareMap.get(Servo.class, "puckLight3");
-        distanceSensor = hardwareMap.get(DistanceSensor.class, "distanceSensor");
+        //distanceSensor = hardwareMap.get(DistanceSensor.class, "distanceSensor");
 
         //Continous servo - boot kicker
         contServo = hardwareMap.get(CRServo.class, "contServo");
@@ -337,13 +337,15 @@ public class TeleOpBlueTesting extends OpMode {
             transferPower = defTransferPower;
         }
 
-        if (distanceSensor.getDistance(DistanceUnit.MM) < 10){
+        /*if (distanceSensor.getDistance(DistanceUnit.MM) < 10){
             intakePower=0.0;
             fourPollen=true;
         } else{
             intakePower=1.0;
             fourPollen=false;
         }
+        
+         */
 
         if(gamepad2.leftTriggerWasPressed()){
             intakePower = 0.0;

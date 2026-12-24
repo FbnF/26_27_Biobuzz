@@ -9,82 +9,74 @@ import org.firstinspires.ftc.teamcode.Config.TurretConfig;
 
 public class TurretService {
 
-    // Only reset PID history when the target jumps by more than this threshold
-    private static final double PID_RESET_THRESHOLD_RAD = Math.toRadians(15.0);
-
     private CRServo turretServo1;
     private CRServo turretServo2;
     private AnalogInput turretEncoder;
 
-    private double targetAngle = 0.0;
+    private double targetAngle = 0.0;    // turret radians, 0 = forward, CCW positive
+    private double turretAngle = 0.0;    // turret radians, tracked across encoder wraps
+    private double lastEncoderRad = 0.0;
+    private double filteredVelocity = 0.0; // turret deg/s
 
-    private double lastError = 0.0;
-    private double integralSum = 0.0;
-    private boolean pidInitialized = false;
-    private final ElapsedTime pidTimer = new ElapsedTime();
-
+    private final ElapsedTime timer = new ElapsedTime();
     private boolean turretInitialized = false;
 
+    /** The turret must be near straight forward when this is called (see gearRatio). */
     public void initTurret(CRServo servo1, CRServo servo2, AnalogInput analogEncoder) {
         turretServo1 = servo1;
         turretServo2 = servo2;
         turretEncoder = analogEncoder;
 
         stopTurret();
-        targetAngle = Range.clip(0.0, TurretConfig.min, TurretConfig.max);
-        pidTimer.reset();
+        lastEncoderRad = getEncoderRad();
+        turretAngle = wrap(lastEncoderRad - TurretConfig.ZERO_OFFSET_RAD) * TurretConfig.gearRatio;
+        targetAngle = 0.0;
+        filteredVelocity = 0.0;
+        timer.reset();
         turretInitialized = true;
     }
 
     public void setTargetAngle(double radians) {
         double clamped = Range.clip(radians, TurretConfig.min, TurretConfig.max);
 
-        if (Math.abs(clamped - targetAngle) > PID_RESET_THRESHOLD_RAD) {
-            resetPid();
+        // Hive almost directly behind: don't flip between the two end stops
+        double edge = TurretConfig.max - Math.toRadians(TurretConfig.REAR_HYSTERESIS_DEG);
+        if (Math.abs(clamped) > edge && Math.abs(targetAngle) > edge && clamped * targetAngle < 0) {
+            return;
         }
-
         targetAngle = clamped;
     }
 
+    /** Call every loop, so no encoder wrap is missed. */
     public void updateTurret() {
         if (!turretInitialized) {
             return;
         }
 
-        double dt = pidTimer.seconds();
-        pidTimer.reset();
+        double dt = timer.seconds();
+        timer.reset();
 
-        double currentAngle = getCurrentAngle();
-        double errorDeg = Math.toDegrees(targetAngle - currentAngle);
-        double absErrorDeg = Math.abs(errorDeg);
+        // Add up encoder movement, then convert to turret movement
+        double encoderRad = getEncoderRad();
+        double step = wrap(encoderRad - lastEncoderRad) * TurretConfig.gearRatio;
+        lastEncoderRad = encoderRad;
+        turretAngle += step;
 
-        double power;
-        if (absErrorDeg <= TurretConfig.ANGLE_TOLERANCE_DEG) {
-            power = 0.0;
-            integralSum = 0.0;
-            lastError = errorDeg;
-        } else {
-            if (pidInitialized && Math.copySign(1.0, errorDeg) != Math.copySign(1.0, lastError)) {
-                integralSum = 0.0;
-            }
+        // Low-pass filtered velocity, because analog readings are noisy
+        if (dt > 0.0) {
+            double velocity = Math.toDegrees(step) / dt;
+            filteredVelocity += TurretConfig.VELOCITY_FILTER * (velocity - filteredVelocity);
+        }
 
-            double pTerm = errorDeg * TurretConfig.Kp;
+        // Deliberately not wrapped: the turret must go the long way rather than cross the rear stop
+        double errorDeg = Math.toDegrees(targetAngle - turretAngle);
 
-            if (absErrorDeg < TurretConfig.INTEGRAL_ACTIVE_ZONE_DEG && dt > 0.0) {
-                integralSum += errorDeg * dt;
-            }
-            double iTerm = Range.clip(
-                    integralSum * TurretConfig.Ki,
-                    -TurretConfig.MAX_I_POWER,
-                    TurretConfig.MAX_I_POWER
-            );
-
-            double dTerm = 0.0;
-            if (pidInitialized && dt > 0.0) {
-                dTerm = ((errorDeg - lastError) / dt) * TurretConfig.Kd;
-            }
-
-            power = Range.clip(pTerm + iTerm + dTerm, -TurretConfig.MAX_POWER, TurretConfig.MAX_POWER);
+        double power = 0.0;
+        if (Math.abs(errorDeg) > TurretConfig.ANGLE_TOLERANCE_DEG) {
+            power = TurretConfig.Kp * errorDeg
+                    - TurretConfig.Kd * filteredVelocity
+                    + TurretConfig.Ks * Math.signum(errorDeg);
+            power = Range.clip(power, -TurretConfig.MAX_POWER, TurretConfig.MAX_POWER);
         }
 
         double servo1Power = TurretConfig.INVERT_TURRET_DIRECTION ? -power : power;
@@ -92,15 +84,6 @@ public class TurretService {
 
         turretServo1.setPower(servo1Power);
         turretServo2.setPower(servo2Power);
-
-        lastError = errorDeg;
-        pidInitialized = true;
-    }
-
-    private void resetPid() {
-        integralSum = 0.0;
-        lastError = 0.0;
-        pidInitialized = false;
     }
 
     public void stopTurret() {
@@ -110,11 +93,10 @@ public class TurretService {
         if (turretServo2 != null) {
             turretServo2.setPower(0.0);
         }
-        resetPid();
     }
 
     public boolean atTarget() {
-        return Math.abs(Math.toDegrees(targetAngle - getCurrentAngle())) <= TurretConfig.ANGLE_TOLERANCE_DEG;
+        return Math.abs(Math.toDegrees(targetAngle - turretAngle)) <= TurretConfig.ANGLE_TOLERANCE_DEG;
     }
 
     public double getEncoderVoltage() {
@@ -124,18 +106,15 @@ public class TurretService {
         return turretEncoder.getVoltage();
     }
 
-    public double getCurrentAngle() {
+    /** Raw encoder shaft angle, 0 to 2*PI. Use this to find ZERO_OFFSET_RAD. */
+    public double getEncoderRad() {
         double fraction = Range.clip(getEncoderVoltage() / TurretConfig.MAX_ANALOG_VOLTS, 0.0, 1.0);
-        double rawAngle = fraction * (2.0 * Math.PI);
-        if (TurretConfig.INVERT_ENCODER_DIRECTION) {
-            rawAngle = (2.0 * Math.PI) - rawAngle;
-        }
+        double raw = fraction * 2.0 * Math.PI;
+        return TurretConfig.INVERT_ENCODER_DIRECTION ? 2.0 * Math.PI - raw : raw;
+    }
 
-        double calibrated = rawAngle - TurretConfig.ZERO_OFFSET_RAD;
-        while (calibrated > Math.PI) calibrated -= 2.0 * Math.PI;
-        while (calibrated < -Math.PI) calibrated += 2.0 * Math.PI;
-
-        return calibrated;
+    public double getCurrentAngle() {
+        return turretAngle;
     }
 
     public double getTargetAngle() {
@@ -147,22 +126,19 @@ public class TurretService {
     }
 
     public double getRotationAngle(double robotX, double robotY, double robotHeading, boolean isRed) {
-        double targetX = isRed ? TurretConfig.RED_HIVE_X : TurretConfig.BLUE_HIVE_X;
-        double targetY = isRed ? TurretConfig.RED_HIVE_Y : TurretConfig.BLUE_HIVE_Y;
-
-        double dx = targetX - robotX;
-        double dy = targetY - robotY;
+        double dx = (isRed ? TurretConfig.RED_HIVE_X : TurretConfig.BLUE_HIVE_X) - robotX;
+        double dy = (isRed ? TurretConfig.RED_HIVE_Y : TurretConfig.BLUE_HIVE_Y) - robotY;
 
         if (dx == 0.0 && dy == 0.0) {
-            return Range.clip(0.0, TurretConfig.min, TurretConfig.max);
+            return 0.0;
         }
 
-        double fieldAngleToTarget = Math.atan2(dy, dx);
-        double relativeAngle = fieldAngleToTarget - robotHeading;
+        return Range.clip(wrap(Math.atan2(dy, dx) - robotHeading), TurretConfig.min, TurretConfig.max);
+    }
 
-        while (relativeAngle > Math.PI) relativeAngle -= 2.0 * Math.PI;
-        while (relativeAngle < -Math.PI) relativeAngle += 2.0 * Math.PI;
-
-        return Range.clip(relativeAngle, TurretConfig.min, TurretConfig.max);
+    private static double wrap(double radians) {
+        while (radians > Math.PI) radians -= 2.0 * Math.PI;
+        while (radians < -Math.PI) radians += 2.0 * Math.PI;
+        return radians;
     }
 }

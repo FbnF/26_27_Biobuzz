@@ -4,35 +4,36 @@ import com.acmerobotics.dashboard.config.Config;
 
 @Config
 public final class TurretConfig {
-    // Tune these while in session
-    public static double Kp = 0.015;
-    public static double Ki = 0.0;
-    public static double Kd = 0.0005;
+    // Starting values, tune on the robot
+    public static double Kp = 0.005;           // power per degree of error
+    public static double Kd = 0.0003;          // power per deg/s of turret speed
+    public static double Ks = 0.04;            // power needed to just start moving
+    public static double VELOCITY_FILTER = 0.3; // 0..1, lower = smoother
 
-    public static double ANGLE_TOLERANCE_DEG = 0.5;
-    public static double INTEGRAL_ACTIVE_ZONE_DEG = 10.0;
-    public static double MAX_POWER = 0.8;
-    public static double MAX_I_POWER = 0.25;
+    public static double ANGLE_TOLERANCE_DEG = 1.5;
+    public static double MAX_POWER = 0.4;      // raise once it behaves
 
     public static boolean INVERT_TURRET_DIRECTION = false;
     public static boolean INVERT_SERVO2_DIRECTION = false;
     public static boolean INVERT_ENCODER_DIRECTION = false;
 
-    // Eastloop analog encoder settings (0 - 3.3V for a full 2*PI turn)
     public static double MAX_ANALOG_VOLTS = 3.3;
+    // Raw encoder angle (radians) when the turret points straight forward
     public static double ZERO_OFFSET_RAD = 0.0;
 
-    // Allowed turret angle bounds in radians (0 = straight forward)
-    public static double min = -Math.PI;
-    public static double max = Math.PI;
+    // Turret turns per encoder turn.
+    // 23.0 / 87.0 if the encoder turns with the 23T gear, 1.0 if it turns with the 87T turret gear.
+    public static double gearRatio = 23.0 / 87.0;
 
-    // Target coordinates (e.g., Blue Hive)
-    public static double RED_HIVE_X = 0.0;
+    // Turret travel limits in radians (0 = forward)
+    public static double min = Math.toRadians(-170.0);
+    public static double max = Math.toRadians(170.0);
+    public static double REAR_HYSTERESIS_DEG = 10.0;
+
+    public static double RED_HIVE_X = 0.0;     // still a placeholder
     public static double RED_HIVE_Y = 0.0;
-    public static double BLUE_HIVE_X = 62.33;
-    public static double BLUE_HIVE_Y = 42.9;
+    public static double BLUE_HIVE_X = 84.17;
+    public static double BLUE_HIVE_Y = 70.52;
 
-    // Optional reference values
     public static final double radius = 2.23607;
-    public static double gearRatio = 14.0 / 55.0;
 }
