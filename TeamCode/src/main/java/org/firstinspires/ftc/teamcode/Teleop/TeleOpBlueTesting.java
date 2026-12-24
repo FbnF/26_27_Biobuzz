@@ -44,8 +44,8 @@ public class TeleOpBlueTesting extends OpMode {
     private DcMotorEx intakeMotor;
 
     //These are axon servos.
-   private CRServo turretServo1;
-   private CRServo turretServo2;
+    private CRServo turretServo1;
+    private CRServo turretServo2;
 
     private Servo gateServo;
     private Servo flowerServo1;
@@ -61,7 +61,7 @@ public class TeleOpBlueTesting extends OpMode {
 
     //We can try the auto tune thing first.
     //If that doesn't work we can also tune it manually.
-   // public static double kF = 11.7;
+    // public static double kF = 11.7;
     public double shooterTPS = 840;
     public  double kP = 300;
     public static double kI = 0;
@@ -96,6 +96,9 @@ public class TeleOpBlueTesting extends OpMode {
     private boolean isShooting;
     private double activeTPS;
 
+    private final double targetX = 84.17;
+    private final double targetY = 70.52; // real target pose is (84.17,70.52)
+
     private final ElapsedTime shootTimer = new ElapsedTime();
     private final ElapsedTime logTimer = new ElapsedTime();
     private final ElapsedTime dashTimer = new ElapsedTime();
@@ -121,7 +124,7 @@ public class TeleOpBlueTesting extends OpMode {
         //pinpoint.resetPosAndIMU();
         follower = Constants.create(hardwareMap);
 
-        follower.setPose(new Pose(132.8 ,9.3,90));
+        follower.setPose(new Pose(132.8 ,9.3,Math.toRadians(90)));
         //pinpoint.setPosition(new Pose2D(DistanceUnit.INCH,132.8 ,9.3, AngleUnit.DEGREES,90));
 
         //Port 3 control hub, with the encoder
@@ -209,11 +212,6 @@ public class TeleOpBlueTesting extends OpMode {
         intakeMotor.setPower(intakePower);
         transferMotor.setPower(transferPower);
         if(isShooting){
-            activeTPS = ShooterService.getInstance().calculateInterprolateValue(
-                    distance(follower.pose().x(),follower.pose().y()),
-                    NEWShooterConfig.DIST_IN_GROUP,
-                    NEWShooterConfig.TPS_AT_DIST_GROUP,
-                    2800);
             if(shootTimer.milliseconds() >= endTiming) {
                 transferPower = ShooterService.getInstance().calculateInterprolateValue(
                         distance(follower.pose().x(),follower.pose().y()),
@@ -260,15 +258,8 @@ public class TeleOpBlueTesting extends OpMode {
                         NEWShooterConfig.DIST_IN_GROUP,
                         NEWShooterConfig.CNTServo,
                         1.0);
-            } else{
-                activeTPS = shooterTPS;
             }
-        }else{
-            activeTPS = shooterTPS;
         }
-
-
-
         appliedPower = pidfext.loopPIDF(launchMotor, activeTPS, measuredTPS, kP, kI, kD, kF);
         launchMotor1.setPower(appliedPower);
 
@@ -344,7 +335,7 @@ public class TeleOpBlueTesting extends OpMode {
             intakePower=1.0;
             fourPollen=false;
         }
-        
+
          */
 
         if(gamepad2.leftTriggerWasPressed()){
@@ -358,7 +349,7 @@ public class TeleOpBlueTesting extends OpMode {
     }
 
     public double distance(double X, double Y){
-        return Math.sqrt(Math.pow((62.33-X), 2)+ Math.pow((42.9-Y), 2)); // real target pose is (84.17,70.52)
+        return Math.sqrt(Math.pow((targetX-X), 2)+ Math.pow((targetY-Y), 2));
     }
     @Override
     public void stop() {
