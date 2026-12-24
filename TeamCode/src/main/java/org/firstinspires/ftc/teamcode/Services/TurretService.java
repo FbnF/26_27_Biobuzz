@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.Services;
 
 import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
@@ -12,6 +13,8 @@ public class TurretService {
     private CRServo turretServo1;
     private CRServo turretServo2;
     private AnalogInput turretEncoder;
+    private DcMotorEx turretQuadEncoder;
+    private int lastPosition = 0;
 
     private double targetAngle = 0.0;    // turret radians, 0 = forward, CCW positive
     private double turretAngle = 0.0;    // turret radians, tracked across encoder wraps
@@ -22,10 +25,14 @@ public class TurretService {
     private boolean turretInitialized = false;
 
     /** The turret must be near straight forward when this is called (see gearRatio). */
-    public void initTurret(CRServo servo1, CRServo servo2, AnalogInput analogEncoder) {
+    public void initTurret(CRServo servo1, CRServo servo2, AnalogInput analogEncoder, DcMotorEx quadEncoder) {
         turretServo1 = servo1;
         turretServo2 = servo2;
         turretEncoder = analogEncoder;
+        turretQuadEncoder = quadEncoder;
+        turretQuadEncoder.setMode(DcMotorEx.RunMode.STOP_AND_RESET_ENCODER);
+        turretQuadEncoder.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
+        lastPosition = 0;
 
         stopTurret();
         lastEncoderRad = getEncoderRad();
@@ -57,9 +64,14 @@ public class TurretService {
         timer.reset();
 
         // Add up encoder movement, then convert to turret movement
-        double encoderRad = getEncoderRad();
-        double step = wrap(encoderRad - lastEncoderRad) * TurretConfig.gearRatio;
-        lastEncoderRad = encoderRad;
+        int currentPosition = turretQuadEncoder.getCurrentPosition();
+        int deltaCounts = currentPosition - lastPosition;
+        lastPosition = currentPosition;
+        double step = (deltaCounts / 4000.0) * 2.0 * Math.PI;
+        if (TurretConfig.INVERT_ENCODER_DIRECTION) {
+            step = -step;
+        }
+        step *= TurretConfig.gearRatio;
         turretAngle += step;
 
         // Low-pass filtered velocity, because analog readings are noisy

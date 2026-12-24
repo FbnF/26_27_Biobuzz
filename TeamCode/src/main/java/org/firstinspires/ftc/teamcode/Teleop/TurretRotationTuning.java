@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 
 import org.firstinspires.ftc.teamcode.Services.EKalmanFilterAI;
 import org.firstinspires.ftc.teamcode.Services.TurretService;
@@ -17,6 +18,7 @@ public class TurretRotationTuning extends OpMode {
 
     private Follower follower;
     private AnalogInput turretEncoder;
+    private DcMotorEx encoderMotor;
     private CRServo turretServo1;
     private CRServo turretServo2;
     private GoBildaPinpointDriver pinpoint;
@@ -44,8 +46,9 @@ public class TurretRotationTuning extends OpMode {
         turretServo1 = hardwareMap.get(CRServo.class, "turretServo1");
         turretServo2 = hardwareMap.get(CRServo.class, "turretServo2");
         turretEncoder = hardwareMap.get(AnalogInput.class, "turretEncoder");
+        encoderMotor = hardwareMap.get(DcMotorEx.class, "encoderMotor");
 
-        turretService.initTurret(turretServo1, turretServo2, turretEncoder);
+        turretService.initTurret(turretServo1, turretServo2, turretEncoder, encoderMotor);
     }
 
     @Override

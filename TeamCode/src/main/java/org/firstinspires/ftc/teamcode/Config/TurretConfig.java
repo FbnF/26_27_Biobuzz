@@ -17,14 +17,14 @@ public final class TurretConfig {
     public static boolean INVERT_SERVO2_DIRECTION = false;
     public static boolean INVERT_ENCODER_DIRECTION = false;
 
-    public static double MAX_ANALOG_VOLTS = 3.3;
+    public static double MAX_ANALOG_VOLTS = 3.2;
     // Raw encoder angle (radians) when the turret points straight forward
     public static double ZERO_OFFSET_RAD = 0.0;
 
     // Turret turns per encoder turn.
     // 23.0 / 87.0 if the encoder turns with the 23T gear, 1.0 if it turns with the 87T turret gear.
-    public static double gearRatio = 23.0 / 87.0;
-
+  //flipped these two since it seems like the turret isn't turning properly.
+    public static double gearRatio = 23.0 /87.0;
     // Turret travel limits in radians (0 = forward)
     public static double min = Math.toRadians(-170.0);
     public static double max = Math.toRadians(170.0);
@@ -32,8 +32,8 @@ public final class TurretConfig {
 
     public static double RED_HIVE_X = 0.0;     // still a placeholder
     public static double RED_HIVE_Y = 0.0;
-    public static double BLUE_HIVE_X = 84.17;
-    public static double BLUE_HIVE_Y = 70.52;
+    public static double BLUE_HIVE_X = 83.5;
+    public static double BLUE_HIVE_Y = 70.75;
 
     public static final double radius = 2.23607;
 }
