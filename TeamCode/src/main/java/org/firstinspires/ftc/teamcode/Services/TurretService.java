@@ -66,6 +66,33 @@ public class TurretService {
         }
     }
 
+    public void initTurretTuning(CRServo servo1, CRServo servo2, AnalogInput analogEncoder, DcMotorEx quad, boolean isRed, double red1xOS, double red1yOS, double blue2xOS,double blue2yOS) {
+        quadEncoder = quad;
+        turretServo1 = servo1;
+        turretServo2 = servo2;
+        turretEncoder = analogEncoder;
+        //  limelight = LL;
+        stopTurret();
+        startAngle = wrap(getEncoderRad() - TurretConfig.ZERO_OFFSET_RAD) * TurretConfig.gearRatio;
+        startCounts = quadEncoder.getCurrentPosition();
+        turretAngle = startAngle;
+        stuckSeconds = 0.0;
+        encoderFault = false;
+        targetAngle = 0.0;
+        filteredVelocity = 0.0;
+        timer.reset();
+        turretInitialized = true;
+        isRedSide = isRed;
+        if(isRed){
+            //The non 2 positions are audience side
+            targetX = TurretConfig.RED_HIVE_X+red1xOS;
+            targetY = TurretConfig.RED_HIVE_Y+red1yOS;
+        } else{
+            targetX = TurretConfig.BLUE_HIVE_X_2+blue2xOS;
+            targetY = TurretConfig.BLUE_HIVE_Y_2+blue2yOS;
+        }
+    }
+
     public void setTargetAngle(double radians) {
         double clamped = Range.clip(radians, TurretConfig.min, TurretConfig.max);
 
@@ -103,6 +130,92 @@ public class TurretService {
             } else{
                 targetX = TurretConfig.BLUE_HIVE_X;
                 targetY = TurretConfig.BLUE_HIVE_Y;
+            }
+        }
+
+        // Starting angle from analog, plus movement counted by quadrature
+        double encoderTurns = getQuadCounts() / TurretConfig.QUAD_COUNTS_PER_REV;
+        if (TurretConfig.INVERT_QUADRATURE) {
+            encoderTurns = -encoderTurns;
+        }
+        double newAngle = startAngle + encoderTurns * 2.0 * Math.PI * TurretConfig.gearRatio;
+        double step = newAngle - turretAngle;
+        turretAngle = newAngle;
+
+        // Low-pass filtered velocity, because analog readings are noisy
+        if (dt > 0.0) {
+            double velocity = Math.toDegrees(step) / dt;
+            filteredVelocity += TurretConfig.VELOCITY_FILTER * (velocity - filteredVelocity);
+        }
+
+        // Deliberately not wrapped: the turret must go the long way rather than cross the rear stop
+        double errorDeg = Math.toDegrees(targetAngle - turretAngle);
+
+        double power = 0.0;
+        if (Math.abs(errorDeg) > TurretConfig.ANGLE_TOLERANCE_DEG) {
+            power = TurretConfig.Kp * errorDeg
+                    - TurretConfig.Kd * filteredVelocity
+                    + TurretConfig.Ks * Math.signum(errorDeg);
+            power = Range.clip(power, -TurretConfig.MAX_POWER, TurretConfig.MAX_POWER);
+        }
+
+        // Safety: far past a limit means a wrong direction or gear setting, so cut power
+        if (Math.abs(turretAngle) > TurretConfig.max + Math.toRadians(15.0)) {
+            power = 0.0;
+        }
+        // Safety: driving hard but no counts means the quadrature signal is missing or jammed
+        stuckSeconds = (step == 0.0 && Math.abs(lastPower) > 0.15) ? stuckSeconds + dt : 0.0;
+        if (stuckSeconds > 3) {
+            encoderFault = true;
+        }
+        if (encoderFault) {
+            power = 0.0;
+        }
+        lastPower = power;
+
+        double servo1Power = TurretConfig.INVERT_TURRET_DIRECTION ? -power : power;
+        double servo2Power = TurretConfig.INVERT_SERVO2_DIRECTION ? -servo1Power : servo1Power;
+
+        turretServo1.setPower(servo1Power);
+        turretServo2.setPower(servo2Power);
+    }
+
+
+
+
+
+
+
+
+    public void updateTurretTuning(double Y,
+                                   double red1xOS, double red1yOS,
+                                   double red2xOS, double red2yOS,
+                                   double blue1xOS,double blue1yOS,
+                                   double blue2xOS,double blue2yOS) {
+        if (!turretInitialized) {
+            return;
+        }
+
+        double dt = timer.seconds();
+        timer.reset();
+
+
+        //Switches after a cetrain point.
+        if(Y > TurretConfig.SWITCHING_Y){
+            if(isRedSide){
+                targetX = TurretConfig.RED_HIVE_X_2+red2xOS;
+                targetY = TurretConfig.RED_HIVE_Y_2+red2yOS;
+            } else{
+                targetX = TurretConfig.BLUE_HIVE_X_2+blue2xOS;
+                targetY = TurretConfig.BLUE_HIVE_Y_2+blue2yOS;
+            }
+        } else{
+            if(isRedSide){
+                targetX = TurretConfig.RED_HIVE_X+red1xOS;
+                targetY = TurretConfig.RED_HIVE_Y+red1yOS;
+            } else{
+                targetX = TurretConfig.BLUE_HIVE_X+blue1xOS;
+                targetY = TurretConfig.BLUE_HIVE_Y+blue1yOS;
             }
         }
 

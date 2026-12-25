@@ -61,7 +61,9 @@ public final class NEWShooterConfig {
     public static double[] FourthTransferPower = new double[] {
             0.7,    0.7,   0.7,    0.7,   0.7,  0.65,  0.6,    0.6,    0.5
     };//0.7
-
+    public static double[] IntakePower = new double[] {
+            0.75,   0.75,   0.75,    0.75,   0.75,  0.75,  0.65,    0.65,    0.50
+    };
     /*
     public static double[] MIN_ANGLE_GROUP_A = new double[] {
             -0.5, 0.2, -0.5, -1.2, 0.2, -0.5, 0.2

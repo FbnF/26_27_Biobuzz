@@ -103,8 +103,8 @@ public class TeleOpBlueTesting extends OpMode {
     private boolean isShooting;
     private double activeTPS;
 
-    private final double targetX = 58.06;
-    private final double targetY = 70.52; // real target pose is (84.17,70.52)
+    private final double targetX = 84;
+    private final double targetY = 70;
 
     private final ElapsedTime shootTimer = new ElapsedTime();
     private final ElapsedTime logTimer = new ElapsedTime();
@@ -185,11 +185,6 @@ public class TeleOpBlueTesting extends OpMode {
         flowerServo1 = hardwareMap.get(Servo.class, "flowerServo1");
         flowerServo1.setDirection(Servo.Direction.REVERSE);
         gateServo.setPosition(0.0);
-        activeTPS = ShooterService.getInstance().calculateInterprolateValue(
-                distance(follower.pose().x(),follower.pose().y()),
-                NEWShooterConfig.DIST_IN_GROUP,
-                NEWShooterConfig.TPS_AT_DIST_GROUP,
-                2800);
         pidfext.reset();
 
         List<LynxModule> allHubs = hardwareMap.getAll(LynxModule.class);
@@ -211,7 +206,11 @@ public class TeleOpBlueTesting extends OpMode {
         controls();
         boolean flywheelActive = activeTPS > 0;
         boolean atSpeed = Math.abs(activeTPS - launchMotor.getVelocity()) <= 10;
-
+        activeTPS = ShooterService.getInstance().calculateInterprolateValue(
+                distance(follower.pose().x(),follower.pose().y()),
+                NEWShooterConfig.DIST_IN_GROUP,
+                NEWShooterConfig.TPS_AT_DIST_GROUP,
+                2800);;
         ledService.runLEDS(
                 puckLight1, puckLight2,puckLight3,
                 flywheelActive,atSpeed,isShooting,fourPollen
@@ -240,23 +239,19 @@ public class TeleOpBlueTesting extends OpMode {
         intakeMotor.setPower(intakePower);
         transferMotor.setPower(transferPower);
         if(isShooting){
-            intakePower = 0.8;
-            activeTPS = ShooterService.getInstance().calculateInterprolateValue(
+            intakePower = ShooterService.getInstance().calculateInterprolateValue(
                     distance(follower.pose().x(),follower.pose().y()),
                     NEWShooterConfig.DIST_IN_GROUP,
-                    NEWShooterConfig.TPS_AT_DIST_GROUP,
-                    2800);
+                    NEWShooterConfig.IntakePower,
+                    1.0);
+            contServoPower = ShooterService.getInstance().calculateInterprolateValue(
+                    distance(follower.pose().x(),follower.pose().y()),
+                    NEWShooterConfig.DIST_IN_GROUP,
+                    NEWShooterConfig.CNTServo,
+                    1.0);
             if(shootTimer.milliseconds() >= endTiming) {
-                transferPower = ShooterService.getInstance().calculateInterprolateValue(
-                        distance(follower.pose().x(),follower.pose().y()),
-                        NEWShooterConfig.DIST_IN_GROUP,
-                        NEWShooterConfig.TransferPower,
-                        1.0);
-                contServoPower = ShooterService.getInstance().calculateInterprolateValue(
-                        distance(follower.pose().x(),follower.pose().y()),
-                        NEWShooterConfig.DIST_IN_GROUP,
-                        NEWShooterConfig.CNTServo,
-                        1.0);
+                transferPower = 0.8;
+                contServoPower = 0.0;
                 gateServo.setPosition(0.0);
                 isShooting=false;
             } else if(shootTimer.milliseconds() >= fourthTiming){
@@ -265,32 +260,11 @@ public class TeleOpBlueTesting extends OpMode {
                         NEWShooterConfig.DIST_IN_GROUP,
                         NEWShooterConfig.FourthTransferPower,
                         1.0);
-                contServoPower = ShooterService.getInstance().calculateInterprolateValue(
-                        distance(follower.pose().x(),follower.pose().y()),
-                        NEWShooterConfig.DIST_IN_GROUP,
-                        NEWShooterConfig.CNTServo,
-                        1.0);
-            } else if(shootTimer.milliseconds() >= trdTiming){
+            } else{
                 transferPower = ShooterService.getInstance().calculateInterprolateValue(
                         distance(follower.pose().x(),follower.pose().y()),
                         NEWShooterConfig.DIST_IN_GROUP,
                         NEWShooterConfig.TransferPower,
-                        1.0);
-                contServoPower = ShooterService.getInstance().calculateInterprolateValue(
-                        distance(follower.pose().x(),follower.pose().y()),
-                        NEWShooterConfig.DIST_IN_GROUP,
-                        NEWShooterConfig.CNTServo,
-                        1.0);
-            } else if(shootTimer.milliseconds() >= sndTiming){
-                transferPower = ShooterService.getInstance().calculateInterprolateValue(
-                        distance(follower.pose().x(),follower.pose().y()),
-                        NEWShooterConfig.DIST_IN_GROUP,
-                        NEWShooterConfig.TransferPower,
-                        1.0);
-                contServoPower = ShooterService.getInstance().calculateInterprolateValue(
-                        distance(follower.pose().x(),follower.pose().y()),
-                        NEWShooterConfig.DIST_IN_GROUP,
-                        NEWShooterConfig.CNTServo,
                         1.0);
             }
         }
