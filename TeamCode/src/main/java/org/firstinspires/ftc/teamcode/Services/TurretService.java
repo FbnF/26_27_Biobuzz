@@ -39,13 +39,12 @@ public class TurretService {
     private boolean isRedSide;
 
     /** Start the turret near forward: analog only knows its place within one encoder turn. */
-    public void initTurret(CRServo servo1, CRServo servo2, AnalogInput analogEncoder, DcMotorEx quad, Limelight3A LL, boolean isRed) {
+    public void initTurret(CRServo servo1, CRServo servo2, AnalogInput analogEncoder, DcMotorEx quad, boolean isRed) {
         quadEncoder = quad;
         turretServo1 = servo1;
         turretServo2 = servo2;
         turretEncoder = analogEncoder;
-        limelight = LL;
-        limelight.pipelineSwitch(2);
+      //  limelight = LL;
         stopTurret();
         startAngle = wrap(getEncoderRad() - TurretConfig.ZERO_OFFSET_RAD) * TurretConfig.gearRatio;
         startCounts = quadEncoder.getCurrentPosition();
@@ -79,7 +78,7 @@ public class TurretService {
     }
 
     /** Call every loop. */
-    public void updateTurret() {
+    public void updateTurret(double Y) {
         if (!turretInitialized) {
             return;
         }
@@ -87,33 +86,23 @@ public class TurretService {
         double dt = timer.seconds();
         timer.reset();
 
-        result = limelight.getLatestResult();
 
-        if(result.isValid()){
-            for (int i = 0; i < TurretConfig.BLUE_HIVE_T1.length -1; i++) {
-
-                if(!isRedSide){
-                    if(result.getFiducialResults().get(0).getFiducialId() == TurretConfig.BLUE_HIVE_T1[i]){
-                        targetX = TurretConfig.BLUE_HIVE_X;
-                        targetY = TurretConfig.BLUE_HIVE_Y;
-                    }
-
-                    if(result.getFiducialResults().get(0).getFiducialId() == TurretConfig.BLUE_HIVE_T2[i]){
-                        targetX = TurretConfig.BLUE_HIVE_X_2;
-                        targetY = TurretConfig.BLUE_HIVE_Y_2;
-                    }
-                } else{
-                    if(result.getFiducialResults().get(0).getFiducialId() == TurretConfig.RED_HIVE_T1[i]){
-                        targetX = TurretConfig.RED_HIVE_X;
-                        targetY = TurretConfig.RED_HIVE_Y;
-                    }
-
-                    if(result.getFiducialResults().get(0).getFiducialId() == TurretConfig.RED_HIVE_T2[i]){
-                        targetX = TurretConfig.RED_HIVE_X_2;
-                        targetY = TurretConfig.RED_HIVE_Y_2;
-                    }
-                }
-
+        //Switches after a cetrain point.
+        if(Y > TurretConfig.SWITCHING_Y){
+            if(isRedSide){
+                targetX = TurretConfig.RED_HIVE_X_2;
+                targetY = TurretConfig.RED_HIVE_Y_2;
+            } else{
+                targetX = TurretConfig.BLUE_HIVE_X_2;
+                targetY = TurretConfig.BLUE_HIVE_Y_2;
+            }
+        } else{
+            if(isRedSide){
+                targetX = TurretConfig.RED_HIVE_X;
+                targetY = TurretConfig.RED_HIVE_Y;
+            } else{
+                targetX = TurretConfig.BLUE_HIVE_X;
+                targetY = TurretConfig.BLUE_HIVE_Y;
             }
         }
 

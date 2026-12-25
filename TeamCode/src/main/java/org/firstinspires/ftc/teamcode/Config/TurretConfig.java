@@ -7,13 +7,13 @@ import java.util.ArrayList;
 @Config
 public final class TurretConfig {
     // Starting values, tune on the robot
-    public static double Kp = 0.008;           // power per degree of error
+    public static double Kp = 0.005;           // power per degree of error
     public static double Kd = 0.0003;          // power per deg/s of turret speed
     public static double Ks = 0.06;            // power needed to just start moving
     public static double VELOCITY_FILTER = 0.3; // 0..1, lower = smoother
 
     public static double ANGLE_TOLERANCE_DEG = 1.5;
-    public static double MAX_POWER = 0.4;      // raise once it behaves
+    public static double MAX_POWER = 1.0;      // raise once it behaves
 
     public static boolean INVERT_TURRET_DIRECTION = true;
     public static boolean INVERT_SERVO2_DIRECTION = false;
@@ -37,6 +37,8 @@ public final class TurretConfig {
 
 
 
+
+    /*
     public static int[] BLUE_HIVE_T1 = new int[]{
             38,39,40,41
     };
@@ -49,16 +51,17 @@ public final class TurretConfig {
 
     public static int[] RED_HIVE_T2= new int[]{
             30,31,32,33
-    };
+    };*/
+
+    public static double SWITCHING_Y = 70.11;
 
 
-    public static double RED_HIVE_X = 57.99;     // still a placeholder
-    public static double RED_HIVE_Y = 51.06;
-    public static double RED_HIVE_X_2 = 57.99;     // still a placeholder
-    public static double RED_HIVE_Y_2 = 88.38;
-    public static double BLUE_HIVE_X = 84.18;
-
-    public static double BLUE_HIVE_Y = 52.93;
+    public static double RED_HIVE_X = 57.99;
+    public static double RED_HIVE_Y = 53.06;
+    public static double RED_HIVE_X_2 = 59.54;
+    public static double RED_HIVE_Y_2 = 88.02;
+    public static double BLUE_HIVE_X = 80.0;
+    public static double BLUE_HIVE_Y = 53.93;
     public static double BLUE_HIVE_X_2 = 84.18;
 
     public static double BLUE_HIVE_Y_2 = 88.02;

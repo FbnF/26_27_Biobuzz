@@ -5,6 +5,7 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.qualcomm.hardware.lynx.LynxModule;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -16,6 +17,7 @@ import org.firstinspires.ftc.teamcode.Config.TurretConfig;
 import org.firstinspires.ftc.teamcode.Services.TurretService;
 import org.firstinspires.ftc.teamcode.Services.VisionService;
 
+@Disabled
 @Config
 @TeleOp(name = "TurretLimelightShooting", group = "Testing")
 public class TurretLimelightShooting extends LinearOpMode {
@@ -140,12 +142,12 @@ public class TurretLimelightShooting extends LinearOpMode {
                     }
 
                     turretService.setTargetAngle(targetAngle);
-                    turretService.updateTurret();
+                    turretService.updateTurret(0);
                 } else if (!AUTO_TRACKING_ENABLED) {
                     if (launchMotor != null) launchMotor.setPower(0);
                     turretService.stopTurret();
                 } else {
-                    turretService.updateTurret();
+                    turretService.updateTurret(0);
                 }
 
                 TelemetryPacket packet = new TelemetryPacket();

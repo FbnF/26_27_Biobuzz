@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.Teleop;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.lynx.LynxModule;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.AnalogInput;
@@ -12,6 +13,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import org.firstinspires.ftc.teamcode.Services.TurretService;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
+@Disabled
 @TeleOp(name = "TurretRotationTuning")
 public class TurretRotationTuning extends OpMode {
 
@@ -27,13 +29,14 @@ public class TurretRotationTuning extends OpMode {
         follower = Constants.create(hardwareMap);
         follower.setPose(new Pose(initialX, initialY, initialTheta));
 
+        /*
         turretService.initTurret(
                 hardwareMap.get(CRServo.class, "turretServo1"),
                 hardwareMap.get(CRServo.class, "turretServo2"),
                 hardwareMap.get(AnalogInput.class, "turretEncoder"),
                 // Name of the motor port holding the A/B wires
                 hardwareMap.get(DcMotorEx.class, "leftFront")
-        );
+        );*/
     }
 
     @Override
@@ -41,7 +44,7 @@ public class TurretRotationTuning extends OpMode {
         // Drive to forward (zero) while waiting for Start
         clearCache();
         turretService.setTargetAngle(0.0);
-        turretService.updateTurret();
+        turretService.updateTurret(0);
         showTelemetry();
     }
 
@@ -52,13 +55,15 @@ public class TurretRotationTuning extends OpMode {
         follower.manual(-gamepad1.left_stick_y, -gamepad1.left_stick_x, -gamepad1.right_stick_x);
 
         Pose pose = follower.pose();
+
+        /*
         double desired = turretService.getRotationAngle(pose.x(), pose.y(), pose.heading(), false);
 
-        // Hold A to force forward: tests the turret without the aiming math
-        turretService.setTargetAngle(gamepad1.a ? 0.0 : desired);
+
+        turretService.setTargetAngle(desired);
         turretService.updateTurret();
 
-        showTelemetry();
+        showTelemetry();*/
     }
 
     // Makes sure encoder readings are fresh if bulk caching is set to manual
