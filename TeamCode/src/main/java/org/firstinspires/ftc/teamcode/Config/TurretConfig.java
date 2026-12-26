@@ -32,7 +32,7 @@ public final class TurretConfig {
 
     // Turret travel limits in radians (0 = forward)
     public static double min = Math.toRadians(-180.0);
-    public static double max = Math.toRadians(105.0);
+    public static double max = Math.toRadians(110.0);
     public static double REAR_HYSTERESIS_DEG = 10.0;
 
 
@@ -56,9 +56,9 @@ public final class TurretConfig {
     public static double SWITCHING_Y = 70.11;
 
 
-    public static double RED_HIVE_X = 57.99;
+    public static double RED_HIVE_X = 62.5;
     public static double RED_HIVE_Y = 53.06;
-    public static double RED_HIVE_X_2 = 59.54;
+    public static double RED_HIVE_X_2 = 56.54;
     public static double RED_HIVE_Y_2 = 88.02;
     public static double BLUE_HIVE_X = 80.0;
     public static double BLUE_HIVE_Y = 53.93;

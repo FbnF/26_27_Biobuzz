@@ -47,22 +47,22 @@ public final class NEWShooterConfig {
  */
     // ---------------- Tag Group A Tables ----------------
     public static double[] DIST_IN_GROUP = new double[] {
-        45.435, 49.077, 60.943, 65.66, 68.067, 70, 78.072, 80.076, 100.15
+        45.435, 49.077, 60.943, 63.5, 65.66, 68.067, 70, 78.072, 80.076, 100.15
     };//60.07
     public static double[] TPS_AT_DIST_GROUP = new double[] {
-            910,    920,   950,    970,   980, 983,    1025,   1035,   1110
+            910,    920,   950, 955,  970,   980, 983,    1025,   1035,   1110
     };//970
     public static double[] CNTServo = new double[] {
-            0.3,    0.3,   0.3,    0.3,   0.3, 0.3 , 0.5,    0.5,    0.6
+            0.3,    0.3,   0.3, 0.3,    0.3,   0.3, 0.3 , 0.5,    0.5,    0.6
     };//0.3
     public static double[] TransferPower = new double[] {
-            0.5,   0.5,   0.5,    0.5,   0.5,  0.5,  0.4,    0.4,    0.3
+            0.5,   0.5,   0.5, 0.5,    0.5,   0.5,  0.5,  0.4,    0.4,    0.3
     };//0.5
     public static double[] FourthTransferPower = new double[] {
-            0.7,    0.7,   0.7,    0.7,   0.7,  0.65,  0.6,    0.6,    0.5
+            0.7,    0.7,   0.7, 0.7,   0.7,   0.7,  0.65,  0.6,    0.6,    0.5
     };//0.7
     public static double[] IntakePower = new double[] {
-            0.75,   0.75,   0.75,    0.75,   0.75,  0.75,  0.65,    0.65,    0.50
+            0.75,   0.75,   0.75,  0.75,  0.75,   0.75,  0.75,  0.65,    0.65,    0.50
     };
     /*
     public static double[] MIN_ANGLE_GROUP_A = new double[] {

@@ -103,8 +103,8 @@ public class TeleOpBlueTesting extends OpMode {
     private boolean isShooting;
     private double activeTPS;
 
-    private final double targetX = 84;
-    private final double targetY = 70;
+    private final double targetX =  84.17;
+    private final double targetY = 70.52;
 
     private final ElapsedTime shootTimer = new ElapsedTime();
     private final ElapsedTime logTimer = new ElapsedTime();

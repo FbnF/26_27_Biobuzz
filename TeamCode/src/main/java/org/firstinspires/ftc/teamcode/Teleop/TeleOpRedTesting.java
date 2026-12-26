@@ -103,8 +103,10 @@ public class TeleOpRedTesting extends OpMode {
     private boolean isShooting;
     private double activeTPS;
 
-    private final double targetX = 58;
-    private final double targetY = 70;
+    private final double targetX = 58.06;
+    private final double targetY = 70.52;
+    private final double auTargetX = 58.06;
+    private final double auTargetY = 73;
 
     private final ElapsedTime shootTimer = new ElapsedTime();
     private final ElapsedTime logTimer = new ElapsedTime();
@@ -368,7 +370,11 @@ public class TeleOpRedTesting extends OpMode {
     }
 
     public double distance(double X, double Y){
-        return Math.sqrt(Math.pow((targetX-X), 2)+ Math.pow((targetY-Y), 2));
+        if (Y > 70) {
+            return Math.sqrt(Math.pow((targetX - X), 2) + Math.pow((targetY - Y), 2));
+        }else{
+            return Math.sqrt(Math.pow((auTargetX - X), 2) + Math.pow((auTargetY - Y), 2));
+        }
         // return Math.hypot(targetX-X, targetY-Y);
     }
     @Override
