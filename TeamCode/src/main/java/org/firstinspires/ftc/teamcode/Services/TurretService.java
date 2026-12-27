@@ -18,10 +18,9 @@ public class TurretService {
 
     private LLResult result;
 
-    private double targetX;
-    private double targetY;
+    public double targetX;
+    public double targetY;
 
-    private Limelight3A limelight;
 
     private double targetAngle = 0.0;    // turret radians, 0 = forward, CCW positive
     private double turretAngle = 0.0;    // turret radians, tracked across encoder wraps

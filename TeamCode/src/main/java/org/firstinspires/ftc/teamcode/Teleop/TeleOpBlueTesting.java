@@ -5,7 +5,6 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
-import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -20,10 +19,6 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.TouchSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.robotcontroller.external.samples.SensorGoBildaPinpoint;
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.Config.NEWShooterConfig;
 import org.firstinspires.ftc.teamcode.Services.LedService;
 import org.firstinspires.ftc.teamcode.Services.LoggingService;
@@ -31,6 +26,7 @@ import org.firstinspires.ftc.teamcode.Services.ShooterService;
 import org.firstinspires.ftc.teamcode.Services.TurretService;
 import org.firstinspires.ftc.teamcode.Services.extPIDF;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.Services.SOTM;
 
 import java.util.List;
 
@@ -63,9 +59,6 @@ public class TeleOpBlueTesting extends OpMode {
     private CRServo sideServo1;
     private CRServo sideServo2;
     private TouchSensor touchSensor;
-
-
-    private GoBildaPinpointDriver pinpoint;
 
     //We can try the auto tune thing first.
     //If that doesn't work we can also tune it manually.
@@ -108,9 +101,10 @@ public class TeleOpBlueTesting extends OpMode {
     private final LoggingService logger = new LoggingService();
     private final extPIDF pidfext = new extPIDF();
 
-    LedService ledService = LedService.getInstance();
-
     private final TurretService turretService = new TurretService();
+    private final SOTM shootOnTheMove = new SOTM(turretService);
+
+    LedService ledService = LedService.getInstance();
 
     // Power actually applied to the launch motors (last loop).
     private double appliedPower = 0;
@@ -128,7 +122,6 @@ public class TeleOpBlueTesting extends OpMode {
 
 
 
-        //pinpoint.resetPosAndIMU();
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         follower = Constants.create(hardwareMap);
 
@@ -146,12 +139,10 @@ public class TeleOpBlueTesting extends OpMode {
 
 
         follower.setPose(new Pose(132.8 ,9.3,Math.toRadians(90)));
-        //pinpoint.setPosition(new Pose2D(DistanceUnit.INCH,132.8 ,9.3, AngleUnit.DEGREES,90));
 
         //Port 3 control hub, with the encoder
         //Yellow launch motor
         launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
-        //pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
 
         //Bare launch motor
         launchMotor1 = hardwareMap.get(DcMotorEx.class, "launchMotor1");
@@ -216,11 +207,6 @@ public class TeleOpBlueTesting extends OpMode {
         controls();
         boolean flywheelActive = activeTPS > 0;
         boolean atSpeed = Math.abs(activeTPS - launchMotor.getVelocity()) <= 10;
-        activeTPS = ShooterService.getInstance().calculateInterprolateValue(
-                distance(follower.pose().x(),follower.pose().y()),
-                NEWShooterConfig.DIST_IN_GROUP,
-                NEWShooterConfig.TPS_AT_DIST_GROUP,
-                2800);;
         ledService.runLEDS(
                 puckLight1, puckLight2,puckLight3,
                 flywheelActive,atSpeed,isShooting,fourPollen
@@ -233,8 +219,9 @@ public class TeleOpBlueTesting extends OpMode {
         Pose pose = follower.pose();
         double desired = turretService.getRotationAngle(false, pose.x(), pose.y(), pose.heading());
         turretService.setTargetAngle(desired);
-        turretService.updateTurret(follower.pose().y());
+        turretService.updateTurret(pose.y());
 
+        activeTPS = shootOnTheMove.update(pose.x(), pose.y(), follower.velocity());
 
 
 
@@ -296,8 +283,6 @@ public class TeleOpBlueTesting extends OpMode {
         }
         telemetry.addData("Distance in Inches: ", distance(follower.pose().x(),follower.pose().y()));
         telemetry.addData("Pose: ", follower.pose());
-        //telemetry.addData("Distance in Inches: ", distance(pinpoint.getPosX(DistanceUnit.INCH),pinpoint.getPosY(DistanceUnit.INCH)));
-        //telemetry.addData("Pose: ", pinpoint.getPosition());
         telemetry.addData("TPS: ", activeTPS);
         telemetry.addData("TransferPower: ", transferPower);
         telemetry.addData("ContPower: ", contServoPower);
