@@ -21,7 +21,7 @@ public final class TurretConfig {
 
     public static double MAX_ANALOG_VOLTS = 3.3;
     // Raw encoder angle (radians) when the turret points straight forward
-    public static double ZERO_OFFSET_RAD = 4.5;
+    public static double ZERO_OFFSET_RAD = 1.6679;
 
     public static double QUAD_COUNTS_PER_REV = 4000.0; // per encoder turn
     public static boolean INVERT_QUADRATURE = false;
@@ -31,8 +31,8 @@ public final class TurretConfig {
     public static double gearRatio = 23.0 / 87.0;
 
     // Turret travel limits in radians (0 = forward)
-    public static double min = Math.toRadians(-180.0);
-    public static double max = Math.toRadians(110.0);
+    public static double min = Math.toRadians(-200);
+    public static double max = Math.toRadians(160);
     public static double REAR_HYSTERESIS_DEG = 10.0;
 
 
@@ -53,18 +53,36 @@ public final class TurretConfig {
             30,31,32,33
     };*/
 
+
+    public static double[] BLUE_HIVE_X_OFFSET = new  double[] {
+           -1.5, -1.25, -1, -.75, -.5, -.3, 0, -1,-2, -2.5
+    };
+
+    public static double[] BLUE_ROBOT_X = new  double[] {
+          8, 20, 35.5, 51, 63, 76, 84, 105, 120, 133.5
+    };
+    public static double[] RED_HIVE_X_OFFSET = new  double[] {
+            2.5, 1, 0, -1, -2.5, -3.5
+    };
+
+    public static double[] RED_ROBOT_X = new  double[] {
+            8, 37, 58, 79, 103, 133.5
+    };
+
+
+
     public static double SWITCHING_Y = 70.11;
 
 
-    public static double RED_HIVE_X = 62.5;
-    public static double RED_HIVE_Y = 53.06;
-    public static double RED_HIVE_X_2 = 56.54;
-    public static double RED_HIVE_Y_2 = 88.02;
-    public static double BLUE_HIVE_X = 80.0;
-    public static double BLUE_HIVE_Y = 53.93;
-    public static double BLUE_HIVE_X_2 = 84.18;
+    public static double RED_HIVE_X = 58;
+    public static double RED_HIVE_Y = 52;
+    public static double RED_HIVE_X_2 = 58;
+    public static double RED_HIVE_Y_2 = 88;
+    public static double BLUE_HIVE_X = 84;
+    public static double BLUE_HIVE_Y = 52;
+    public static double BLUE_HIVE_X_2 = 84;
 
-    public static double BLUE_HIVE_Y_2 = 88.02;
+    public static double BLUE_HIVE_Y_2 = 88;
 
     public static final double radius = 2.23607;
 }

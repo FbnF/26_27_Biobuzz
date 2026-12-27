@@ -29,14 +29,15 @@ public class TurretRotationTuning extends OpMode {
         follower = Constants.create(hardwareMap);
         follower.setPose(new Pose(initialX, initialY, initialTheta));
 
-        /*
+
         turretService.initTurret(
                 hardwareMap.get(CRServo.class, "turretServo1"),
                 hardwareMap.get(CRServo.class, "turretServo2"),
                 hardwareMap.get(AnalogInput.class, "turretEncoder"),
                 // Name of the motor port holding the A/B wires
-                hardwareMap.get(DcMotorEx.class, "leftFront")
-        );*/
+                hardwareMap.get(DcMotorEx.class, "leftFront"),
+                false
+        );
     }
 
     @Override

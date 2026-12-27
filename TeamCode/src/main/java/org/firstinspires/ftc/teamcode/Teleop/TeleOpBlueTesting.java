@@ -60,7 +60,8 @@ public class TeleOpBlueTesting extends OpMode {
     private Servo puckLight2;
     private Servo puckLight3;
     private CRServo contServo;
-
+    private CRServo sideServo1;
+    private CRServo sideServo2;
     private TouchSensor touchSensor;
 
 
@@ -142,6 +143,8 @@ public class TeleOpBlueTesting extends OpMode {
 
 
 
+
+
         follower.setPose(new Pose(132.8 ,9.3,Math.toRadians(90)));
         //pinpoint.setPosition(new Pose2D(DistanceUnit.INCH,132.8 ,9.3, AngleUnit.DEGREES,90));
 
@@ -171,7 +174,9 @@ public class TeleOpBlueTesting extends OpMode {
         puckLight2 = hardwareMap.get(Servo.class, "puckLight2");
         puckLight3 = hardwareMap.get(Servo.class, "puckLight3");
         touchSensor = hardwareMap.get(TouchSensor.class, "touchSensor");
-
+        sideServo1 = hardwareMap.get(CRServo.class, "sideServo1");
+        sideServo2 = hardwareMap.get(CRServo.class, "sideServo2");
+        sideServo2.setDirection(CRServo.Direction.REVERSE);
         //Continous servo - boot kicker
         contServo = hardwareMap.get(CRServo.class, "contServo");
         flowerServo1 = hardwareMap.get(Servo.class, "flowerServo1");
@@ -188,6 +193,19 @@ public class TeleOpBlueTesting extends OpMode {
         // Log the same filtered speed the controller uses. The logger's launch motor probe
         // still reads raw getVelocity() once; both come from one bulk read.
         logger.init(this, follower::pose, pidfext::getVelocityTPS);
+    }
+    @Override
+    public void init_loop() {
+        // Drive to forward (zero) while waiting for Start
+        clearCache();
+        turretService.setTargetAngle(0.0);
+        turretService.updateTurret(follower.pose().y());
+
+    }
+    private void clearCache() {
+        for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {
+            hub.clearBulkCache();
+        }
     }
 
     @Override
@@ -211,9 +229,9 @@ public class TeleOpBlueTesting extends OpMode {
                 -gamepad1.left_stick_y*0.9,
                 -gamepad1.left_stick_x*0.9,
                 -gamepad1.right_stick_x*0.9
-        );
+       );
         Pose pose = follower.pose();
-        double desired = turretService.getRotationAngle(pose.x(), pose.y(), pose.heading());
+        double desired = turretService.getRotationAngle(false, pose.x(), pose.y(), pose.heading());
         turretService.setTargetAngle(desired);
         turretService.updateTurret(follower.pose().y());
 
@@ -229,6 +247,8 @@ public class TeleOpBlueTesting extends OpMode {
 
         contServo.setPower(contServoPower);
         intakeMotor.setPower(intakePower);
+        sideServo1.setPower(intakePower);
+        sideServo2.setPower(intakePower);
         transferMotor.setPower(transferPower);
         if(isShooting){
             intakePower = ShooterService.getInstance().calculateInterprolateValue(
@@ -281,6 +301,7 @@ public class TeleOpBlueTesting extends OpMode {
         telemetry.addData("TPS: ", activeTPS);
         telemetry.addData("TransferPower: ", transferPower);
         telemetry.addData("ContPower: ", contServoPower);
+        telemetry.addData("Angle Target X:" , turretService.getTargetX(false, pose.x()));
         telemetry.addData("Robot X", pose.x());
         telemetry.addData("Robot Y", pose.y());
         telemetry.addData("Robot Heading Deg", Math.toDegrees(pose.heading()));
