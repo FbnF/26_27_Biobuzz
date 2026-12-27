@@ -14,14 +14,38 @@ public final class NEWShooterConfig {
     public static double TPS_TOL = 50.0;
 
     public static double TPS_MAX_MECH = 2800.0;  // absolute safety limit
-    public static double TPS_MAX_AUTO = 2400.0;  // clamp used by AUTO
+    public static double TPS_MAX_AUTO = 2400.0;  // clamp used by AUT
 
-    // ---------------- Mode Switches ----------------
-    public static boolean USE_TABLE = true;
+    public static double kP = 300;
+    public static double kI = 0;
+    public static double kD = 0;
+    public static double kF = 17.25;
 
-    // Default powers for manual/auto modes
-    public static double INTAKE_POWER = 0.90;
+    public static double openGate = 0.35;
+    public static double CloseGate = 0.0;
 
+    public static double blueTargetX = 84.17;
+    public static double blueTargetY = 70.52;
+
+    public static double redTargetX = 58.06;
+    public static double redTargetY = 70.52;
+    public static double redAUTargetX = 58.06;
+    public static double redAUTargetY = 73;
+
+    //public static long sndTiming = 40;
+    //public static long trdTiming = 180; // not using currently
+    public static long fourthTiming = 250;
+    public static long endTiming = 4000;
+
+
+
+
+
+
+
+
+
+/*
     // Physics model params
     public static double G = 9.81;
     public static double LAUNCH_DEG = 46.0;
@@ -31,9 +55,12 @@ public final class NEWShooterConfig {
     public static double EFFICIENCY = 0.30;
     public static double TICKS_PER_REV = 28.0;
 
+
+
     // Handoff sensor
     public static double HANDOFF_DISTANCE_MM = 107.0;
-/*
+
+
     // Auto Align Config
     public static boolean AUTO_ALIGN_ENABLED = true;
     public static double ALIGN_KP = 0.02;
@@ -103,32 +130,8 @@ public final class NEWShooterConfig {
 
      */
 
-    // Legacy Blue / Red table references
-    public static double[] DIST_IN_BLUE = DIST_IN_GROUP;
-    public static double[] TPS_AT_DIST_BLUE = TPS_AT_DIST_GROUP;
-
-    public static double[] DIST_IN_RED = DIST_IN_GROUP;
-    public static double[] TPS_AT_DIST_RED = TPS_AT_DIST_GROUP;
 
 
-    // Constant Velocities for Auto
-    public static double SHOOTER_VEL_LONG = 1550.0;
-    public static double SHOOTER_VEL_SHORT = 1175.0;
 
-    // Teleops
-    public static double DISTANCE_TO_SWITCH_TO_FAR = 70;
 
-    public static double RED_ALIGN_OFFSET = 1.0;
-    public static double RED_ALIGN_FAR_OFFSET = 1.0;
-
-    public static double BLUE_ALIGN_OFFSET = 1.0;
-    public static double BLUE_ALIGN_FAR_OFFSET = 1.0;
-
-    // Front Servo Positional Torque Positions
-    public static double FRONT_SERVO_INIT_POS = 0.06;
-    public static double FRONT_SERVO_FLOWER_POS = 0.35;
-
-    // Intake Helper Powers
-    public static double INTAKE_HELPER_INTAKE_POWER = -1.0;
-    public static double INTAKE_HELPER_REVERSE_POWER = 1.0;
 }

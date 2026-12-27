@@ -69,7 +69,7 @@ public class TeleOpBlueTesting extends OpMode {
     //We can try the auto tune thing first.
     //If that doesn't work we can also tune it manually.
     // public static double kF = 11.7;
-    public double shooterTPS = 840;
+
     public  double kP = 300;
     public static double kI = 0;
     public static double kD = 0;
@@ -81,21 +81,14 @@ public class TeleOpBlueTesting extends OpMode {
     public static long endTiming = 4000;
     public static double defTransferPower;
 
-    public static double sndTransferPower;
-    public static double trdTransferPower;
-    public static double fourthTransferPower;
-    public static double defCNTPower;
-    public static double sndCNTPower;
-    public static double trdCNTPower;
-    public static double fourthCNTPower;
 
     public static double MAX_TPS = 2800;
 
-    public static double flowerServo1ActivePos = 0.9;
-    public static double flowerServo2ActivePos = 0;
+    public static double flowerServo1ActivePos = 0;
 
-    public static double flowerServo1PassPos = 0;
-    public static double flowerServo2PassPos = 1;
+
+    public static double flowerServo1PassPos = 0.95;
+
     private double intakePower;
     private double transferPower;
     private double contServoPower;
@@ -146,8 +139,7 @@ public class TeleOpBlueTesting extends OpMode {
                 hardwareMap.get(DcMotorEx.class, "leftFront"),
                 false
         );
-        turretService.setTargetAngle(0.0);
-        turretService.updateTurret(follower.pose().y());
+
 
 
         follower.setPose(new Pose(132.8 ,9.3,Math.toRadians(90)));

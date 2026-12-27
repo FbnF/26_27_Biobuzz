@@ -13,7 +13,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import org.firstinspires.ftc.teamcode.Services.TurretService;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@Disabled
+//@Disabled
 @TeleOp(name = "TurretRotationTuning")
 public class TurretRotationTuning extends OpMode {
 
