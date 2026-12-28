@@ -17,8 +17,8 @@ public final class NEWShooterConfig {
     public static double TPS_MAX_AUTO = 2400.0;  // clamp used by AUT
 
     public static double kP = 300;
-    public static double kI = 0;
-    public static double kD = 0;
+    public static double kI = 0.01;
+    public static double kD = 20;
     public static double kF = 17.25;
 
     public static double openGate = 0.35;

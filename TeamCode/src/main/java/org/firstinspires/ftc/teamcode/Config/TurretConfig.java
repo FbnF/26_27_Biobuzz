@@ -7,7 +7,8 @@ import java.util.ArrayList;
 @Config
 public final class TurretConfig {
     // Starting values, tune on the robot
-    public static double Kp = 0.005;           // power per degree of error
+    public static double Kp = 0.015;           // power per degree of error before 0.008
+    public static double KpPassive = 0.008;
     public static double Kd = 0.0003;          // power per deg/s of turret speed
     public static double Ks = 0.06;            // power needed to just start moving
     public static double VELOCITY_FILTER = 0.3; // 0..1, lower = smoother
@@ -58,6 +59,8 @@ public final class TurretConfig {
            -1.5, -1.25, -1, -.75, -.5, -.3, 0, -1,-2, -2.5
     };
 
+
+    //Figure out where the point that it all goes wrong is then we just get rid of the ofsets there.
     public static double[] BLUE_ROBOT_X = new  double[] {
           8, 20, 35.5, 51, 63, 76, 84, 105, 120, 133.5
     };
@@ -78,9 +81,10 @@ public final class TurretConfig {
     public static double RED_HIVE_Y = 52;
     public static double RED_HIVE_X_2 = 58;
     public static double RED_HIVE_Y_2 = 88;
-    public static double BLUE_HIVE_X = 84;
+    //Was 84
+    public static double BLUE_HIVE_X = 82;
     public static double BLUE_HIVE_Y = 52;
-    public static double BLUE_HIVE_X_2 = 84;
+    public static double BLUE_HIVE_X_2 = 82;
 
     public static double BLUE_HIVE_Y_2 = 88;
 

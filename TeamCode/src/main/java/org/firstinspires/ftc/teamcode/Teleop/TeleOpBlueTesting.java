@@ -78,7 +78,7 @@ public class TeleOpBlueTesting extends OpMode {
 
     public static double MAX_TPS = 2800;
 
-    public static double flowerServo1ActivePos = 0;
+    public static double flowerServo1ActivePos = 0.2;
 
 
     public static double flowerServo1PassPos = 0.95;
@@ -212,16 +212,18 @@ public class TeleOpBlueTesting extends OpMode {
                 flywheelActive,atSpeed,isShooting,fourPollen
         );
         follower.manual(
-                -gamepad1.left_stick_y*0.9,
-                -gamepad1.left_stick_x*0.9,
-                -gamepad1.right_stick_x*0.9
+                -gamepad1.left_stick_y*0.7,
+                -gamepad1.left_stick_x*0.7,
+                -gamepad1.right_stick_x*0.7
        );
         Pose pose = follower.pose();
+        /*
         double desired = turretService.getRotationAngle(false, pose.x(), pose.y(), pose.heading());
         turretService.setTargetAngle(desired);
-        turretService.updateTurret(pose.y());
+        turretService.updateTurret(pose.y());*/
 
-        activeTPS = shootOnTheMove.update(pose.x(), pose.y(), follower.velocity());
+        activeTPS = shootOnTheMove.update(pose.x(), pose.y(), follower.velocity(), pose.heading());
+
 
 
 

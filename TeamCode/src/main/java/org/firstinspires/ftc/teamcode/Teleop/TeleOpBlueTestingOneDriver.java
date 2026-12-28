@@ -26,7 +26,7 @@ import org.firstinspires.ftc.teamcode.Services.ShooterService;
 import org.firstinspires.ftc.teamcode.Services.TurretService;
 import org.firstinspires.ftc.teamcode.Services.extPIDF;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
-
+import org.firstinspires.ftc.teamcode.Services.SOTM;
 import java.util.List;
 
 
@@ -80,7 +80,7 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
 
     public static double MAX_TPS = 2800;
 
-    public static double flowerServo1ActivePos = 0;
+    public static double flowerServo1ActivePos = 0.2;
 
 
     public static double flowerServo1PassPos = 0.95;
@@ -100,12 +100,15 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
     private final ElapsedTime ballTimer = new ElapsedTime();
 
 
+
+
     private final LoggingService logger = new LoggingService();
     private final extPIDF pidfext = new extPIDF();
 
     LedService ledService = LedService.getInstance();
 
     private final TurretService turretService = new TurretService();
+    private final SOTM shootOnTheMove = new SOTM(turretService);
 
     // Power actually applied to the launch motors (last loop).
     private double appliedPower = 0;
@@ -205,37 +208,37 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
 
     @Override
     public void loop() {
+        double measuredTPS = launchMotor.getVelocity();
         long now = System.nanoTime();
         if (lastLoopNanos != 0) loopMs = (now - lastLoopNanos) / 1e6;
         lastLoopNanos = now;
         controls();
         boolean flywheelActive = activeTPS > 0;
-        boolean atSpeed = Math.abs(activeTPS - launchMotor.getVelocity()) <= 10;
-        activeTPS = ShooterService.getInstance().calculateInterprolateValue(
-                distance(follower.pose().x(),follower.pose().y()),
-                NEWShooterConfig.DIST_IN_GROUP,
-                NEWShooterConfig.TPS_AT_DIST_GROUP,
-                2800);;
+        boolean atSpeed = Math.abs(activeTPS - measuredTPS) <= 10;
+
         ledService.runLEDS(
                 puckLight1, puckLight2,puckLight3,
                 flywheelActive,atSpeed,isShooting,fourPollen
         );
         follower.manual(
-                -gamepad2.left_stick_y*0.9,
-                -gamepad2.left_stick_x*0.9,
-                -gamepad2.right_stick_x*0.9
+                -gamepad2.left_stick_y*0.5,
+                -gamepad2.left_stick_x*0.5,
+                -gamepad2.right_stick_x*0.5
        );
         Pose pose = follower.pose();
+
+            activeTPS = shootOnTheMove.update(pose.x(), pose.y(), follower.velocity(), pose.heading());
+            /*
+
         double desired = turretService.getRotationAngle(false, pose.x(), pose.y(), pose.heading());
         turretService.setTargetAngle(desired);
-        turretService.updateTurret(follower.pose().y());
+        turretService.updateTurret(follower.pose().y());*/
 
 
 
 
         //It is possible that estimateVelocityTPS is causing loop time issues with bulk cashing.
         //double measuredTPS = pidfext.estimateVelocityTPS(launchMotor);
-        double measuredTPS = launchMotor.getVelocity();
         logger.record();
 
 
@@ -280,7 +283,7 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
 
 
 
-        if(logTimer.milliseconds() >= 50){
+        if(logTimer.milliseconds() >= 100){
             TelemetryPacket packet = new TelemetryPacket();
             packet.put("Target Shooter TPS", activeTPS);
             packet.put("Actual Shooter TPS1", measuredTPS);
@@ -292,7 +295,7 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
         telemetry.addData("Distance in Inches: ", distance(follower.pose().x(),follower.pose().y()));
         telemetry.addData("Pose: ", follower.pose());
         //telemetry.addData("Distance in Inches: ", distance(pinpoint.getPosX(DistanceUnit.INCH),pinpoint.getPosY(DistanceUnit.INCH)));
-        //telemetry.addData("Pose: ", pinpoint.getPosition());
+        //telemetry.addData("Pose: ", pinpoint.getPosition());=\
         telemetry.addData("TPS: ", activeTPS);
         telemetry.addData("TransferPower: ", transferPower);
         telemetry.addData("ContPower: ", contServoPower);
@@ -385,3 +388,4 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
     }
 
 }
+
