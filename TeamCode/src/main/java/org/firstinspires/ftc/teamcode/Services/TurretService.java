@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.Services;
 
+import android.text.method.Touch;
+
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.AnalogInput;
@@ -15,6 +17,8 @@ public class TurretService {
     private CRServo turretServo1;
     private CRServo turretServo2;
     private AnalogInput turretEncoder;
+
+    
 
     private LLResult result;
 
@@ -158,9 +162,16 @@ public class TurretService {
             power = Range.clip(power, -TurretConfig.MAX_POWER, TurretConfig.MAX_POWER);
         }
 
-        // Safety: far past a limit means a wrong direction or gear setting, so cut power
-        if (Math.abs(turretAngle) > TurretConfig.max + Math.toRadians(15.0)) {
-            power = 0.0;
+        // Safety: past a limit, cut power that pushes the turret further out.
+        // Power the other way is allowed, so an overshoot can drive back inside.
+        double pastMaxDeg = Math.toDegrees(turretAngle - TurretConfig.max);
+        double pastMinDeg = Math.toDegrees(TurretConfig.min - turretAngle);
+        if ((pastMaxDeg > 2.0 && power > 0) || (pastMinDeg > 2.0 && power < 0)) {
+            power = 0;
+        }
+        // Safety: far past a limit means a wrong direction or gear setting: cut all power.
+        if (pastMaxDeg > 15.0 || pastMinDeg > 15.0) {
+            power = 0;
         }
         // Safety: driving hard but no counts means the quadrature signal is missing or jammed
         stuckSeconds = (step == 0.0 && Math.abs(lastPower) > 0.15) ? stuckSeconds + dt : 0.0;
@@ -244,8 +255,14 @@ public class TurretService {
             power = Range.clip(power, -TurretConfig.MAX_POWER, TurretConfig.MAX_POWER);
         }
 
-        // Safety: far past a limit means a wrong direction or gear setting, so cut power
-        if (Math.abs(turretAngle) > TurretConfig.max + Math.toRadians(15.0)) {
+        // Powering the other way is allowed, so an overshoot can go back inside hopefully
+        double pastMaxDeg = Math.toDegrees(turretAngle - TurretConfig.max);
+        double pastMinDeg = Math.toDegrees(TurretConfig.min - turretAngle);
+        if ((pastMaxDeg > 2.0 && power > 0) || (pastMinDeg > 2.0 && power < 0)) {
+            power = 0.0;
+        }
+        // Safety: far past a limit means a wrong direction or gear setting: cut all power.
+        if (pastMaxDeg > 15.0 || pastMinDeg > 15.0) {
             power = 0.0;
         }
         // Safety: driving hard but no counts means the quadrature signal is missing or jammed
@@ -329,7 +346,13 @@ public class TurretService {
             return 0.0;
         }
 
-        return Range.clip(wrap(Math.atan2(dy, dx) - robotHeading), TurretConfig.min, TurretConfig.max);
+        // wrap() gives -180..+180 deg, but the turret travels from min to max.
+        // If the nearest angle is below min, add one full turn to get the reachable one.
+        double angle = wrap(Math.atan2(dy, dx) - robotHeading);
+        if (angle < TurretConfig.min) {
+            angle += 2.0 * Math.PI;
+        }
+        return Range.clip(angle, TurretConfig.min, TurretConfig.max);
     }
     public double getTargetX(boolean isRedSide, double robotX){
         double dx;

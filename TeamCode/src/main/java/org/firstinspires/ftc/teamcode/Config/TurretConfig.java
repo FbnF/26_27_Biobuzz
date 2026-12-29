@@ -32,8 +32,8 @@ public final class TurretConfig {
     public static double gearRatio = 23.0 / 87.0;
 
     // Turret travel limits in radians (0 = forward)
-    public static double min = Math.toRadians(-200);
-    public static double max = Math.toRadians(160);
+    public static double min = Math.toRadians(-50);
+    public static double max = Math.toRadians(270);
     public static double REAR_HYSTERESIS_DEG = 10.0;
 
 

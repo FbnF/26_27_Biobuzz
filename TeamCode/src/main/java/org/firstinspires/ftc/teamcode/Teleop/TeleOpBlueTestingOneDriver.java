@@ -123,9 +123,6 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
 
     @Override
     public void init() {
-
-
-
         //pinpoint.resetPosAndIMU();
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         follower = Constants.create(hardwareMap);
@@ -239,7 +236,8 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
 
         //It is possible that estimateVelocityTPS is causing loop time issues with bulk cashing.
         //double measuredTPS = pidfext.estimateVelocityTPS(launchMotor);
-        logger.record();
+
+
 
 
 
@@ -291,25 +289,27 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
             packet.put("Loop Time", loopMs);
             FtcDashboard.getInstance().sendTelemetryPacket(packet);
             logTimer.reset();
+            logger.record();
+            telemetry.addData("Distance in Inches: ", distance(follower.pose().x(),follower.pose().y()));
+            telemetry.addData("Pose: ", follower.pose());
+            //telemetry.addData("Distance in Inches: ", distance(pinpoint.getPosX(DistanceUnit.INCH),pinpoint.getPosY(DistanceUnit.INCH)));
+            //telemetry.addData("Pose: ", pinpoint.getPosition());=\
+            telemetry.addData("TPS: ", activeTPS);
+            telemetry.addData("TransferPower: ", transferPower);
+            telemetry.addData("ContPower: ", contServoPower);
+            telemetry.addData("Angle Target X:" , turretService.getTargetX(false, pose.x()));
+            telemetry.addData("Robot X", pose.x());
+            telemetry.addData("Robot Y", pose.y());
+            telemetry.addData("Robot Heading Deg", Math.toDegrees(pose.heading()));
+            telemetry.addData("Turret Target Deg", Math.toDegrees(turretService.getTargetAngle()));
+            telemetry.addData("Turret Current Deg", Math.toDegrees(turretService.getCurrentAngle()));
+            telemetry.addData("Turret Power", turretService.getPower());
+            telemetry.addData("Encoder Raw Rad", turretService.getEncoderRad());
+            telemetry.addData("Quad Counts", turretService.getQuadCounts());
+            telemetry.addData("Encoder Fault", turretService.hasEncoderFault());
+            telemetry.update();
         }
-        telemetry.addData("Distance in Inches: ", distance(follower.pose().x(),follower.pose().y()));
-        telemetry.addData("Pose: ", follower.pose());
-        //telemetry.addData("Distance in Inches: ", distance(pinpoint.getPosX(DistanceUnit.INCH),pinpoint.getPosY(DistanceUnit.INCH)));
-        //telemetry.addData("Pose: ", pinpoint.getPosition());=\
-        telemetry.addData("TPS: ", activeTPS);
-        telemetry.addData("TransferPower: ", transferPower);
-        telemetry.addData("ContPower: ", contServoPower);
-        telemetry.addData("Angle Target X:" , turretService.getTargetX(false, pose.x()));
-        telemetry.addData("Robot X", pose.x());
-        telemetry.addData("Robot Y", pose.y());
-        telemetry.addData("Robot Heading Deg", Math.toDegrees(pose.heading()));
-        telemetry.addData("Turret Target Deg", Math.toDegrees(turretService.getTargetAngle()));
-        telemetry.addData("Turret Current Deg", Math.toDegrees(turretService.getCurrentAngle()));
-        telemetry.addData("Turret Power", turretService.getPower());
-        telemetry.addData("Encoder Raw Rad", turretService.getEncoderRad());
-        telemetry.addData("Quad Counts", turretService.getQuadCounts());
-        telemetry.addData("Encoder Fault", turretService.hasEncoderFault());
-        telemetry.update();
+
 
         follower.update();
     }
