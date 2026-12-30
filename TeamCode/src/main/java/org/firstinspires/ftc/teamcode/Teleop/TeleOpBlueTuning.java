@@ -207,9 +207,9 @@ public class TeleOpBlueTuning extends OpMode {
                 -gamepad1.right_stick_x*0.9
         );
         Pose pose = follower.pose();
-        double desired = turretService.getRotationAngle(false, pose.x(), pose.y(), pose.heading());
+        double desired = turretService.getRotationAngle(pose.x(), pose.y(), pose.heading());
         turretService.setTargetAngle(desired);
-        turretService.updateTurret(follower.pose().y());
+        turretService.updateTurret(follower.pose().y(), false, false);
         double measuredTPS = launchMotor.getVelocity();
         logger.record();
 

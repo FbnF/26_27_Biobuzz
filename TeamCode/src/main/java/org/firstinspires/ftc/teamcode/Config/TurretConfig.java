@@ -7,8 +7,9 @@ import java.util.ArrayList;
 @Config
 public final class TurretConfig {
     // Starting values, tune on the robot
-    public static double Kp = 0.015;           // power per degree of error before 0.008
-    public static double KpPassive = 0.008;
+    public static double Kp = 0.0271;            // power per degree of error , SOTM
+    public static double KpMove = 0.01; //dynamic aim
+    public static double KpPassive = 0.009;     //power per degree of error static aim
     public static double Kd = 0.0003;          // power per deg/s of turret speed
     public static double Ks = 0.06;            // power needed to just start moving
     public static double VELOCITY_FILTER = 0.3; // 0..1, lower = smoother
@@ -22,7 +23,8 @@ public final class TurretConfig {
 
     public static double MAX_ANALOG_VOLTS = 3.3;
     // Raw encoder angle (radians) when the turret points straight forward
-    public static double ZERO_OFFSET_RAD = 1.6679;
+    public static double ZERO_OFFSET_RAD = 5.2588;
+    //0.239
 
     public static double QUAD_COUNTS_PER_REV = 4000.0; // per encoder turn
     public static boolean INVERT_QUADRATURE = false;
@@ -32,8 +34,8 @@ public final class TurretConfig {
     public static double gearRatio = 23.0 / 87.0;
 
     // Turret travel limits in radians (0 = forward)
-    public static double min = Math.toRadians(-50);
-    public static double max = Math.toRadians(270);
+    public static double min = Math.toRadians(-10);
+    public static double max = Math.toRadians(365);
     public static double REAR_HYSTERESIS_DEG = 10.0;
 
 
@@ -55,10 +57,10 @@ public final class TurretConfig {
     };*/
 
 
-    public static double[] BLUE_HIVE_X_OFFSET = new  double[] {
-           -1.5, -1.25, -1, -.75, -.5, -.3, 0, -1,-2, -2.5
-    };
 
+    public static double[] BLUE_HIVE_X_OFFSET = new  double[] {
+            -4, -3, 12, 4, 3.5, 2, 0, -1,-3, -5
+    };
 
     //Figure out where the point that it all goes wrong is then we just get rid of the ofsets there.
     public static double[] BLUE_ROBOT_X = new  double[] {
@@ -82,9 +84,9 @@ public final class TurretConfig {
     public static double RED_HIVE_X_2 = 58;
     public static double RED_HIVE_Y_2 = 88;
     //Was 84
-    public static double BLUE_HIVE_X = 82;
+    public static double BLUE_HIVE_X = 84;
     public static double BLUE_HIVE_Y = 52;
-    public static double BLUE_HIVE_X_2 = 82;
+    public static double BLUE_HIVE_X_2 = 84;
 
     public static double BLUE_HIVE_Y_2 = 88;
 

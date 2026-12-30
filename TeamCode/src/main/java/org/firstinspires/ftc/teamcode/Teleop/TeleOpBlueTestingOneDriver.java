@@ -5,6 +5,7 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
+import com.pedropathing.math.Velocity;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.lynx.LynxModule;
@@ -68,7 +69,7 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
 
     public  double kP = 300;
     public static double kI = 0;
-    public static double kD = 0;
+    public static double kD = 0.02;
     public double kF = 17.25;
 
     public static long sndTiming = 40;
@@ -80,10 +81,13 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
 
     public static double MAX_TPS = 2800;
 
-    public static double flowerServo1ActivePos = 0.2;
+    public static double flowerServo1ActivePos =  0.97;
 
 
-    public static double flowerServo1PassPos = 0.95;
+    public static double flowerServo1PassPos = 0.5;
+
+    public static double speedFactor = 1;
+    public static double gamepadClearance = 0.15;
 
     private double intakePower;
     private double transferPower;
@@ -117,6 +121,8 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
     private long lastLoopNanos = 0;
     private double loopMs = 0;
     private double ballNum = 0;
+
+    private Velocity zeroVelocity = new Velocity(0,0, 0);
 
     boolean fourPollen;
     boolean atSpeed;
@@ -160,7 +166,7 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
         //
         transferMotor = hardwareMap.get(DcMotorEx.class, "transferMotor");
         intakeMotor = hardwareMap.get(DcMotorEx.class, "intakeMotor");
-        intakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        intakeMotor.setDirection(DcMotorSimple.Direction.FORWARD);
         //Servo for the gate
         gateServo = hardwareMap.get(Servo.class, "gateServo");
 
@@ -175,7 +181,7 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
         //Continous servo - boot kicker
         contServo = hardwareMap.get(CRServo.class, "contServo");
         flowerServo1 = hardwareMap.get(Servo.class, "flowerServo1");
-        flowerServo1.setDirection(Servo.Direction.REVERSE);
+        flowerServo1.setDirection(Servo.Direction.FORWARD);
         gateServo.setPosition(0.0);
         pidfext.reset();
 
@@ -194,7 +200,7 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
         // Drive to forward (zero) while waiting for Start
         clearCache();
         turretService.setTargetAngle(0.0);
-        turretService.updateTurret(follower.pose().y());
+        turretService.updateTurret(follower.pose().y(), false, false);
 
     }
     private void clearCache() {
@@ -218,18 +224,18 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
                 flywheelActive,atSpeed,isShooting,fourPollen
         );
         follower.manual(
-                -gamepad2.left_stick_y*0.5,
-                -gamepad2.left_stick_x*0.5,
-                -gamepad2.right_stick_x*0.5
+                -gamepad2.left_stick_y * speedFactor,
+                -gamepad2.left_stick_x * speedFactor,
+                -gamepad2.right_stick_x * speedFactor
        );
         Pose pose = follower.pose();
 
-            activeTPS = shootOnTheMove.update(pose.x(), pose.y(), follower.velocity(), pose.heading());
+                activeTPS = shootOnTheMove.update(pose.x(), pose.y(), follower.velocity(), pose.heading(), isShooting);
             /*
 
         double desired = turretService.getRotationAngle(false, pose.x(), pose.y(), pose.heading());
         turretService.setTargetAngle(desired);
-        turretService.updateTurret(follower.pose().y());*/
+        turretService.updateTurret(follower.pose().y(), false);*/
 
 
 
@@ -318,7 +324,7 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
         intakeControls();
 
         if(gamepad2.xWasPressed()){
-            gateServo.setPosition(0.0);
+            gateServo.setPosition(0.1);
             contServoPower = 0.0;
             transferPower = 1.0;
             isShooting = false;

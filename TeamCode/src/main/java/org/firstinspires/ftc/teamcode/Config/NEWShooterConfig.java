@@ -77,7 +77,7 @@ public final class NEWShooterConfig {
         45.435, 49.077, 60.943, 63.5, 65.66, 68.067, 70, 78.072, 80.076, 100.15
     };//60.07
     public static double[] TPS_AT_DIST_GROUP = new double[] {
-            910,    920,   950, 955,  970,   980, 983,    1025,   1035,   1110
+            910,    920,   950, 955,  970,   980, 986,    1025,   1035,   1110
     };//970
     public static double[] CNTServo = new double[] {
             0.3,    0.3,   0.3, 0.3,    0.3,   0.3, 0.3 , 0.5,    0.5,    0.6

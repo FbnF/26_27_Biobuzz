@@ -149,7 +149,7 @@ public class TeleOpRedTesting extends OpMode {
                 true
         );
         turretService.setTargetAngle(0.0);
-        turretService.updateTurret(follower.pose().y());
+        turretService.updateTurret(follower.pose().y(), false, false);
 
 
         follower.setPose(new Pose(8.8 ,132.2,Math.toRadians(270)));
@@ -223,9 +223,9 @@ public class TeleOpRedTesting extends OpMode {
                 -gamepad1.right_stick_x*0.9
         );
         Pose pose = follower.pose();
-        double desired = turretService.getRotationAngle(true, pose.x(), pose.y(), pose.heading());
+        double desired = turretService.getRotationAngle(pose.x(), pose.y(), pose.heading());
         turretService.setTargetAngle(desired);
-        turretService.updateTurret(follower.pose().y());
+        turretService.updateTurret(follower.pose().y(), false, false);
 
 
 

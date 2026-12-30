@@ -7,6 +7,7 @@ import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.TouchSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
@@ -18,7 +19,7 @@ public class TurretService {
     private CRServo turretServo2;
     private AnalogInput turretEncoder;
 
-    
+  //  private TouchSensor magneticLimitSwitch;
 
     private LLResult result;
 
@@ -28,6 +29,7 @@ public class TurretService {
 
     private double targetAngle = 0.0;    // turret radians, 0 = forward, CCW positive
     private double turretAngle = 0.0;    // turret radians, tracked across encoder wraps
+    private double step = 0.0;
     private DcMotorEx quadEncoder;       // motor port that the A/B wires are plugged into
     private double startAngle = 0.0;     // turret angle from analog at init
     private int startCounts = 0;         // quadrature count at init (a software reset)
@@ -39,14 +41,15 @@ public class TurretService {
     private boolean turretInitialized = false;
     private double lastPower = 0.0;
 
-    private boolean isRedSide;
+    public boolean isRedSide;
 
     /** Start the turret near forward: analog only knows its place within one encoder turn. */
-    public void initTurret(CRServo servo1, CRServo servo2, AnalogInput analogEncoder, DcMotorEx quad, boolean isRed) {
+    public void initTurret(CRServo servo1, CRServo servo2, AnalogInput analogEncoder, DcMotorEx quad, boolean isRed) { //,TouchSensor limitSwitch
         quadEncoder = quad;
         turretServo1 = servo1;
         turretServo2 = servo2;
         turretEncoder = analogEncoder;
+        //magneticLimitSwitch = limitSwitch;
       //  limelight = LL;
         stopTurret();
         startAngle = wrap(getEncoderRad() - TurretConfig.ZERO_OFFSET_RAD) * TurretConfig.gearRatio;
@@ -108,7 +111,7 @@ public class TurretService {
     }
 
     /** Call every loop. */
-    public void updateTurret(double Y) {
+    public void updateTurret(double Y, boolean isPassive, boolean isShooting) {
         if (!turretInitialized) {
             return;
         }
@@ -123,6 +126,7 @@ public class TurretService {
                 targetX = TurretConfig.RED_HIVE_X_2;
                 targetY = TurretConfig.RED_HIVE_Y_2;
             } else{
+
                 targetX = TurretConfig.BLUE_HIVE_X_2;
                 targetY = TurretConfig.BLUE_HIVE_Y_2;
             }
@@ -130,6 +134,7 @@ public class TurretService {
             if(isRedSide){
                 targetX = TurretConfig.RED_HIVE_X;
                 targetY = TurretConfig.RED_HIVE_Y;
+                //1 is audience side
             } else{
                 targetX = TurretConfig.BLUE_HIVE_X;
                 targetY = TurretConfig.BLUE_HIVE_Y;
@@ -141,10 +146,19 @@ public class TurretService {
         if (TurretConfig.INVERT_QUADRATURE) {
             encoderTurns = -encoderTurns;
         }
-        double newAngle = startAngle + encoderTurns * 2.0 * Math.PI * TurretConfig.gearRatio;
-        double step = newAngle - turretAngle;
-        turretAngle = newAngle;
+        /*
+        if(!magneticLimitSwitch.isPressed()){
+            double newAngle = startAngle + encoderTurns * 2.0 * Math.PI * TurretConfig.gearRatio;
+            step = newAngle - turretAngle;
+            turretAngle = newAngle;
+        } else{
+            step = 0.0 - turretAngle;
+            turretAngle = 0.0;
+        }*/
 
+        double newAngle = startAngle + encoderTurns * 2.0 * Math.PI * TurretConfig.gearRatio;
+        step = newAngle - turretAngle;
+        turretAngle = newAngle;
         // Low-pass filtered velocity, because analog readings are noisy
         if (dt > 0.0) {
             double velocity = Math.toDegrees(step) / dt;
@@ -156,22 +170,38 @@ public class TurretService {
 
         double power = 0.0;
         if (Math.abs(errorDeg) > TurretConfig.ANGLE_TOLERANCE_DEG) {
-            power = TurretConfig.Kp * errorDeg
+            double actKp;
+            if(!isPassive){
+                actKp = TurretConfig.Kp;
+                if(!isShooting){
+                    actKp = TurretConfig.KpMove;
+                }
+            } else{
+                actKp = TurretConfig.KpPassive;
+            }
+            power = actKp * errorDeg
                     - TurretConfig.Kd * filteredVelocity
                     + TurretConfig.Ks * Math.signum(errorDeg);
             power = Range.clip(power, -TurretConfig.MAX_POWER, TurretConfig.MAX_POWER);
         }
 
-        // Safety: past a limit, cut power that pushes the turret further out.
-        // Power the other way is allowed, so an overshoot can drive back inside.
+        // Power the other way is allowed, so an overshoot can drive back inside hopefully.
         double pastMaxDeg = Math.toDegrees(turretAngle - TurretConfig.max);
         double pastMinDeg = Math.toDegrees(TurretConfig.min - turretAngle);
         if ((pastMaxDeg > 2.0 && power > 0) || (pastMinDeg > 2.0 && power < 0)) {
             power = 0;
         }
-        // Safety: far past a limit means a wrong direction or gear setting: cut all power.
-        if (pastMaxDeg > 15.0 || pastMinDeg > 15.0) {
-            power = 0;
+        // Far past a limit: force the turret to go the other way, back toward the allowed range.
+        // Past max it must get negative power. Past min it must get positive power.
+        if (pastMaxDeg > 15.0) {
+            power = -Math.max(Math.abs(power), TurretConfig.Ks);
+        } else if (pastMinDeg > 15.0) {
+            power = Math.max(Math.abs(power), TurretConfig.Ks);
+        }
+        // Deadzone: the servos are held at 0, so no counts is not a fault.
+        boolean inDeadzone = Y > 48.05 && Y < 93.14;
+        if (inDeadzone) {
+            power = 0.0;
         }
         // Safety: driving hard but no counts means the quadrature signal is missing or jammed
         stuckSeconds = (step == 0.0 && Math.abs(lastPower) > 0.15) ? stuckSeconds + dt : 0.0;
@@ -186,8 +216,15 @@ public class TurretService {
         double servo1Power = TurretConfig.INVERT_TURRET_DIRECTION ? -power : power;
         double servo2Power = TurretConfig.INVERT_SERVO2_DIRECTION ? -servo1Power : servo1Power;
 
-        turretServo1.setPower(servo1Power);
-        turretServo2.setPower(servo2Power);
+        //Deadzone
+        if(inDeadzone){
+            turretServo1.setPower(0);
+            turretServo2.setPower(0);
+        }else{
+            turretServo1.setPower(servo1Power);
+            turretServo2.setPower(servo2Power);
+        }
+
     }
 
 
@@ -261,9 +298,12 @@ public class TurretService {
         if ((pastMaxDeg > 2.0 && power > 0) || (pastMinDeg > 2.0 && power < 0)) {
             power = 0.0;
         }
-        // Safety: far past a limit means a wrong direction or gear setting: cut all power.
-        if (pastMaxDeg > 15.0 || pastMinDeg > 15.0) {
-            power = 0.0;
+        // Far past a limit: force the turret to go the other way, back toward the allowed range.
+        // Past max it must get negative power. Past min it must get positive power.
+        if (pastMaxDeg > 15.0) {
+            power = -Math.max(Math.abs(power), TurretConfig.Ks);
+        } else if (pastMinDeg > 15.0) {
+            power = Math.max(Math.abs(power), TurretConfig.Ks);
         }
         // Safety: driving hard but no counts means the quadrature signal is missing or jammed
         stuckSeconds = (step == 0.0 && Math.abs(lastPower) > 0.15) ? stuckSeconds + dt : 0.0;
@@ -334,7 +374,7 @@ public class TurretService {
         return turretInitialized;
     }
 
-    public double getRotationAngle(boolean isRedSide, double robotX, double robotY, double robotHeading) {
+    public double getRotationAngle(double robotX, double robotY, double robotHeading) {
         double dx;
         double dy = targetY - robotY;
         double blueOffset =ShooterService.getInstance().calculateInterprolateValue(robotX, TurretConfig.BLUE_ROBOT_X,TurretConfig.BLUE_HIVE_X_OFFSET, 5);

@@ -73,7 +73,7 @@ public class TurretBangBangTest extends LinearOpMode {
 
                 targetAngle = Math.max(TurretConfig.min, Math.min(TurretConfig.max, targetAngle));
                 turretService.setTargetAngle(targetAngle);
-                turretService.updateTurret(0);
+                turretService.updateTurret(0, false, false);
 
                 telemetry.addLine("---- Turret Bang-Bang ----");
                 telemetry.addData("Target Angle (rad)", "%.3f", targetAngle);

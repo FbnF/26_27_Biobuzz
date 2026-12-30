@@ -45,7 +45,7 @@ public class TurretRotationTuning extends OpMode {
         // Drive to forward (zero) while waiting for Start
         clearCache();
         turretService.setTargetAngle(0.0);
-        turretService.updateTurret(0);
+        turretService.updateTurret(0, false, false);
         showTelemetry();
     }
 

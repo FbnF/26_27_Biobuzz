@@ -142,12 +142,12 @@ public class TurretLimelightShooting extends LinearOpMode {
                     }
 
                     turretService.setTargetAngle(targetAngle);
-                    turretService.updateTurret(0);
+                    turretService.updateTurret(0, false, false);
                 } else if (!AUTO_TRACKING_ENABLED) {
                     if (launchMotor != null) launchMotor.setPower(0);
                     turretService.stopTurret();
                 } else {
-                    turretService.updateTurret(0);
+                    turretService.updateTurret(0, false, false);
                 }
 
                 TelemetryPacket packet = new TelemetryPacket();
