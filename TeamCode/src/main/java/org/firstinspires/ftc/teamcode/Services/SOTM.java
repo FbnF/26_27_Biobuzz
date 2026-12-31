@@ -7,7 +7,7 @@ import org.firstinspires.ftc.teamcode.Config.NEWShooterConfig;
 
 @Config
 public class SOTM {
-    public static double LATENCY_S = 0.0993;
+    public static double LATENCY_S = 0.5993;
 
     private static final double IN_TO_M = 0.0254;
     public static double Kf = 1.0;

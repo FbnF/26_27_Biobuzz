@@ -86,7 +86,9 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
 
     public static double flowerServo1PassPos = 0.5;
 
-    public static double speedFactor = 1;
+    public static double speedFactor = 0.55;
+    public static double shootingSpeedFactor = 0.55;
+    private double actSpeedFactor = speedFactor;
     public static double gamepadClearance = 0.15;
 
     private double intakePower;
@@ -223,10 +225,15 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
                 puckLight1, puckLight2,puckLight3,
                 flywheelActive,atSpeed,isShooting,fourPollen
         );
-        follower.manual(
-                -gamepad2.left_stick_y * speedFactor,
-                -gamepad2.left_stick_x * speedFactor,
-                -gamepad2.right_stick_x * speedFactor
+        if(isShooting){
+            actSpeedFactor = shootingSpeedFactor;
+        } else{
+            actSpeedFactor = speedFactor;
+        }
+                follower.manual(
+                -gamepad2.left_stick_y * actSpeedFactor,
+                -gamepad2.left_stick_x * actSpeedFactor,
+                -gamepad2.right_stick_x * actSpeedFactor
        );
         Pose pose = follower.pose();
 
