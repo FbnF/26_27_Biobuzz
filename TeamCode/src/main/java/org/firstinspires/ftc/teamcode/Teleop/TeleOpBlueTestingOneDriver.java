@@ -355,22 +355,16 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
         }else {
             intakePower = 0;
         }
-        if (gamepad2.rightTriggerWasPressed() && isShooting) {
-            intakePower = 1;
-        }
-        /*if (touchSensor.getValue()<0.2){
+        if (touchSensor.getValue()<0.2){
             ballTimer.reset();
             ballNum++;
         }
-        if (touchSensor.getValue() < 0.9 && ballTimer.milliseconds()>250&& ballNum ==4){
+        if (touchSensor.getValue() < 0.5 && ballTimer.milliseconds()>250&& ballNum ==4){
             intakePower=0.0;
             fourPollen=true;
-        } else{
-            intakePower=1.0;
-            fourPollen=false;
         }
 
-         */
+
 
 
 
