@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.TransferrredAuto;
+package org.firstinspires.ftc.teamcode.Auto;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -19,15 +19,15 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.Config.Storage;
 import org.firstinspires.ftc.teamcode.Services.extPIDF;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
 
 @Config
-@Autonomous(name = "Tip1P1Extended", group = "Autonomous")
-public class Tip1P1Extended extends LinearOpMode {
+@Autonomous(name = "NoTipP2", group = "Autonomous")
+public class NoTipP2 extends LinearOpMode {
 
     private Follower follower;
 
@@ -44,44 +44,44 @@ public class Tip1P1Extended extends LinearOpMode {
     private final extPIDF pidfext = new extPIDF();
     private final PoseFactory p = PoseFactory.degrees();
 
-    public static double START_X = 54.8604;
-    public static double START_Y = 8.6331;
-    public static double START_ROT = 90.0;
+    public static double START_POSE_X = 31.9472;
+    public static double START_POSE_Y = 132.3813;
+    public static double START_POSE_ROT = 270.0;
 
-    public static double PATH1_X = 14.9745;
-    public static double PATH1_Y = 43.8505;
-    public static double PATH1_ROT = 158.0;
+    public static double PARK_POSE_X = 13.5283;
+    public static double PARK_POSE_Y = 120.7266;
+    public static double PARK_POSE_ROT = 290.0;
 
-    public static double CONTROL1_X = 31.4384;
-    public static double CONTROL1_Y = 63.5877;
-    public static double CONTROL1_ROT = 0.0;
-
-    public static double POINT2_X = 33.5318;
-    public static double POINT2_Y = 129.3366;
-    public static double POINT2_ROT = 304.0;
-
-    public static double POINT3_X = 12.6384;
-    public static double POINT3_Y = 124.7476;
-    public static double POINT3_ROT = 290.0;
-
-    public static double SHOOTER_VEL_1 = 1145.0;
-    public static double SHOOTER_VEL_2 = 1155.0;
-
+    public static double SHOOTER_TPS = 1050.0;
     public static double KP = 300;
     public static double KI = 0.01;
     public static double KD = 0.2;
     public static double KF = 17.4;
 
+    public static long SND_TIMING = 125;
+    public static long TRD_TIMING = 200;
+    public static long FOURTH_TIMING = 400;
+
+    public static double DEF_TRANSFER_POWER = 0.6;
+    public static double SND_TRANSFER_POWER = 0.7;
+    public static double TRD_TRANSFER_POWER = 0.6;
+    public static double FOURTH_TRANSFER_POWER = 0.7;
+
+    public static double DEF_CNT_POWER = 0.75;
+    public static double SND_CNT_POWER = 0.6;
+    public static double TRD_CNT_POWER = 0.5;
+    public static double FOURTH_CNT_POWER = 0.6;
+
+    public static double SND_LAUNCH_VELOCITY = 0.0;
+    public static double TRD_LAUNCH_VELOCITY = 0.0;
+    public static double FOURTH_LAUNCH_VELOCITY = 0.0;
+
     public static double GATE_CLOSED_POS = 0.16;
     public static double GATE_OPEN_POS = 0.35;
-    public static double FLOWER_ACTIVE_POS = 0.0;
     public static double FLOWER_PASSIVE_POS = 1.0;
-
-    public static double SHOOT_TRANSFER_POWER = 0.75;
     public static double INTAKE_POWER = 0.9;
-    public static double CONT_SERVO_POWER = 0.75;
 
-    private Path path1, path2, path3;
+    private Path driveToPark;
 
     @Override
     public void runOpMode() {
@@ -89,17 +89,11 @@ public class Tip1P1Extended extends LinearOpMode {
 
         follower = Constants.create(hardwareMap);
 
-        Pose startPose = p.of(START_X, START_Y, START_ROT);
-        Pose path1Pose = p.of(PATH1_X, PATH1_Y, PATH1_ROT);
-        Pose point2Control1 = p.of(CONTROL1_X, CONTROL1_Y, CONTROL1_ROT);
-        Pose point2Pose = p.of(POINT2_X, POINT2_Y, POINT2_ROT);
-        Pose point3Pose = p.of(POINT3_X, POINT3_Y, POINT3_ROT);
+        Pose startPose = p.of(START_POSE_X, START_POSE_Y, START_POSE_ROT);
+        Pose parkPose = p.of(PARK_POSE_X, PARK_POSE_Y, PARK_POSE_ROT);
 
         follower.setPose(startPose);
-
-        path1 = line(startPose, path1Pose).linear(startPose, path1Pose);
-        path2 = curve(path1Pose, point2Control1, point2Pose).linear(path1Pose, point2Pose);
-        path3 = line(point2Pose, point3Pose).linear(point2Pose, point3Pose);
+        driveToPark = line(startPose, parkPose).linear(startPose, parkPose);
 
         launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
         launchMotor1 = hardwareMap.get(DcMotorEx.class, "launchMotor1");
@@ -134,93 +128,89 @@ public class Tip1P1Extended extends LinearOpMode {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }
 
-        dashTelemetry.addLine("Tip1P1Extended Auto Ready");
+        dashTelemetry.addLine("NoTipP2 Auto Ready");
         dashTelemetry.update();
 
         waitForStart();
 
-        if (isStopRequested()) return;
-
-        gateServo.setPosition(GATE_OPEN_POS);
-        contServo.setPower(CONT_SERVO_POWER);
-        transferMotor.setPower(SHOOT_TRANSFER_POWER);
-        intakeMotor.setPower(INTAKE_POWER);
-
-        ElapsedTime timer = new ElapsedTime();
-        timer.reset();
-        while (opModeIsActive() && timer.seconds() < 4.0) {
-            follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_VEL_1, false);
+        if (isStopRequested()) {
+            Storage.autoPose = follower.pose();
+            return;
         }
 
-        gateServo.setPosition(GATE_CLOSED_POS);
-        contServo.setPower(0.0);
-
-        flowerServo1.setPosition(FLOWER_ACTIVE_POS);
-        flowerServo2.setPosition(FLOWER_ACTIVE_POS);
-        intakeMotor.setPower(INTAKE_POWER);
-        transferMotor.setPower(SHOOT_TRANSFER_POWER);
-
-        follower.follow(path1);
+        follower.follow(driveToPark);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_VEL_1, false);
+            updateFlywheel(dashTelemetry, SHOOTER_TPS, false);
         }
 
-        timer.reset();
-        while (opModeIsActive() && timer.seconds() < 2.0) {
-            follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_VEL_1, false);
-        }
+        Storage.autoPose = follower.pose();
 
-        flowerServo1.setPosition(FLOWER_PASSIVE_POS);
-        flowerServo2.setPosition(FLOWER_PASSIVE_POS);
-        intakeMotor.setPower(0.0);
-        transferMotor.setPower(0.0);
-
-        follower.follow(path2);
-        while (opModeIsActive() && follower.isBusy()) {
-            follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_VEL_2, false);
-        }
-
-        gateServo.setPosition(GATE_OPEN_POS);
-        contServo.setPower(CONT_SERVO_POWER);
-        transferMotor.setPower(SHOOT_TRANSFER_POWER);
-        intakeMotor.setPower(INTAKE_POWER);
-
-        timer.reset();
-        while (opModeIsActive() && timer.seconds() < 7.0) {
-            follower.update();
-            updateFlywheel(dashTelemetry, SHOOTER_VEL_2, false);
-        }
-
-        gateServo.setPosition(GATE_CLOSED_POS);
-        contServo.setPower(0.0);
-        transferMotor.setPower(0.0);
-        intakeMotor.setPower(0.0);
-
-        follower.follow(path3);
-        while (opModeIsActive() && follower.isBusy()) {
-            follower.update();
-            updateFlywheel(dashTelemetry, 0.0, false);
-        }
+        executeShot(SHOOTER_TPS, 2.5, dashTelemetry);
 
         try {
             while (opModeIsActive()) {
                 follower.update();
                 updateFlywheel(dashTelemetry, 0.0, false);
+                if (isStopRequested()) {
+                    Storage.autoPose = follower.pose();
+                    return;
+                }
             }
         } finally {
+            Storage.autoPose = follower.pose();
             launchMotor.setPower(0.0);
             launchMotor1.setPower(0.0);
             intakeMotor.setPower(0.0);
             transferMotor.setPower(0.0);
             contServo.setPower(0.0);
             gateServo.setPosition(GATE_CLOSED_POS);
-            flowerServo1.setPosition(FLOWER_PASSIVE_POS);
-            flowerServo2.setPosition(FLOWER_PASSIVE_POS);
         }
+    }
+
+    private void executeShot(double baseTPS, double durationSec, Telemetry dashTelemetry) {
+        gateServo.setPosition(GATE_OPEN_POS);
+        intakeMotor.setPower(INTAKE_POWER);
+
+        ElapsedTime shootTimer = new ElapsedTime();
+        shootTimer.reset();
+
+        while (opModeIsActive() && shootTimer.seconds() < durationSec) {
+            follower.update();
+
+            long elapsedMs = (long) shootTimer.milliseconds();
+            double currentTransferPwr;
+            double currentCNTPwr;
+            double activeTPS;
+
+            if (elapsedMs >= FOURTH_TIMING) {
+                currentTransferPwr = FOURTH_TRANSFER_POWER;
+                currentCNTPwr = FOURTH_CNT_POWER;
+                activeTPS = baseTPS + FOURTH_LAUNCH_VELOCITY;
+            } else if (elapsedMs >= TRD_TIMING) {
+                currentTransferPwr = TRD_TRANSFER_POWER;
+                currentCNTPwr = TRD_CNT_POWER;
+                activeTPS = baseTPS + TRD_LAUNCH_VELOCITY;
+            } else if (elapsedMs >= SND_TIMING) {
+                currentTransferPwr = SND_TRANSFER_POWER;
+                currentCNTPwr = SND_CNT_POWER;
+                activeTPS = baseTPS + SND_LAUNCH_VELOCITY;
+            } else {
+                currentTransferPwr = DEF_TRANSFER_POWER;
+                currentCNTPwr = DEF_CNT_POWER;
+                activeTPS = baseTPS;
+            }
+
+            transferMotor.setPower(currentTransferPwr);
+            contServo.setPower(currentCNTPwr);
+
+            updateFlywheel(dashTelemetry, activeTPS, false);
+        }
+
+        gateServo.setPosition(GATE_CLOSED_POS);
+        contServo.setPower(0.0);
+        transferMotor.setPower(0.0);
+        intakeMotor.setPower(0.0);
     }
 
     private void updateFlywheel(Telemetry dashTelemetry, double targetTPS, boolean isSendingToDash) {
@@ -239,7 +229,7 @@ public class Tip1P1Extended extends LinearOpMode {
             FtcDashboard.getInstance().sendTelemetryPacket(packet);
         }
 
-        dashTelemetry.addLine("Tip1P1Extended Auto Running");
+        dashTelemetry.addLine("NoTipP2 Auto Running");
         dashTelemetry.addData("Target TPS", "%.0f", targetTPS);
         dashTelemetry.addData("Actual TPS", "%.0f", measuredTPS);
         dashTelemetry.addData("Applied Power", "%.3f", appliedPower);

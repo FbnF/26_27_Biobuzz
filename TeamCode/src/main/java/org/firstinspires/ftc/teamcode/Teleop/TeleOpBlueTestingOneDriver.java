@@ -21,6 +21,7 @@ import com.qualcomm.robotcore.hardware.TouchSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.Config.NEWShooterConfig;
+import org.firstinspires.ftc.teamcode.Config.Storage;
 import org.firstinspires.ftc.teamcode.Services.LedService;
 import org.firstinspires.ftc.teamcode.Services.LoggingService;
 import org.firstinspires.ftc.teamcode.Services.ShooterService;
@@ -87,7 +88,7 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
     public static double flowerServo1PassPos = 0.5;
 
     public static double speedFactor = 0.55;
-    public static double shootingSpeedFactor = 0.55;
+    public static double shootingSpeedFactor = 0.5;
     private double actSpeedFactor = speedFactor;
     public static double gamepadClearance = 0.15;
 
@@ -148,7 +149,7 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
 
 
 
-        follower.setPose(new Pose(132.8 ,9.3,Math.toRadians(90)));
+        follower.setPose(Storage.autoPose);
         //pinpoint.setPosition(new Pose2D(DistanceUnit.INCH,132.8 ,9.3, AngleUnit.DEGREES,90));
 
         //Port 3 control hub, with the encoder
@@ -270,6 +271,7 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
                     NEWShooterConfig.DIST_IN_GROUP,
                     NEWShooterConfig.CNTServo,
                     1.0);
+            fourPollen = false;
             if(shootTimer.milliseconds() >= endTiming) {
                 transferPower = 0.8;
                 contServoPower = 0.0;

@@ -1,9 +1,10 @@
-package org.firstinspires.ftc.teamcode.Autonomous;
+package org.firstinspires.ftc.teamcode.ArchivedAutonomous;
 
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 
@@ -16,27 +17,29 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import java.util.List;
 
-import static com.pedropathing.api.Paths.line;
+import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
-@Autonomous(name = "Shoot 3 Autonomous", group = "Autonomous")
-public class Shoot3Auto extends OpMode {
+@Disabled
+@Autonomous(name = "Curved Shoot Autonomous", group = "Autonomous")
+public class CurvedShootAuto extends OpMode {
     private Follower follower;
     private Limelight3A limeLight;
     private DcMotorEx launchMotor;
 
     private final PoseFactory p = PoseFactory.degrees();
     private final Pose startPose = p.of(24, 24, 0);
+    private final Pose controlPose = p.of(12, 12, 45);
     private final Pose parkPose = p.of(0, 0, 90);
-    private final Pose shootPose3 = p.of(10.761326860841436, 129.8657463592233, 295);
+    private final Pose shootPose1 = p.of(57.18932038834951, 23.653721682847912, 90);
 
-    private Path shoot3Path() {
-        return line(startPose, shootPose3).linear(startPose, shootPose3);
+    private Path curvedShoot1Path() {
+        return curve(startPose, controlPose, shootPose1).linear(startPose, shootPose1);
     }
 
-    private Path parkPath() {
-        return line(shootPose3, parkPose).linear(shootPose3, parkPose);
+    private Path curvedParkPath() {
+        return curve(shootPose1, controlPose, parkPose).linear(shootPose1, parkPose);
     }
 
     @Override
@@ -54,7 +57,7 @@ public class Shoot3Auto extends OpMode {
 
     @Override
     public void start() {
-        schedule(follow(follower, shoot3Path()));
+        schedule(follow(follower, curvedShoot1Path()));
     }
 
     @Override
@@ -67,7 +70,7 @@ public class Shoot3Auto extends OpMode {
                 telemetry.addData("Target Y", blob.getTargetYDegrees());
             }
         }
-        telemetry.addData("Status", "Executing Shoot 3 Auto");
+        telemetry.addData("Status", "Executing Curved Shoot Auto");
         telemetry.update();
     }
 }

@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.TransferrredAuto;
+package org.firstinspires.ftc.teamcode.Auto;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -21,14 +21,15 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.Config.Storage;
 import org.firstinspires.ftc.teamcode.Services.extPIDF;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import static com.pedropathing.api.Paths.line;
 
 @Config
-@Autonomous(name = "Tip1REDP2", group = "Autonomous")
-public class Tip1REDP2 extends LinearOpMode {
+@Autonomous(name = "Tip1BLUEP2", group = "Autonomous")
+public class Tip1BLUEP2 extends LinearOpMode {
 
     private Follower follower;
     private Limelight3A limelight;
@@ -70,7 +71,7 @@ public class Tip1REDP2 extends LinearOpMode {
     public static double PARK_POSE_Y = 119.9909;
     public static double PARK_POSE_ROT = 270.0;
 
-    public static double EM_PATH1_X = 57.9827;
+    public static double EM_PATH1_X = 62.9827;
     public static double EM_PATH1_Y = 35.0;
     public static double EM_PATH1_ROT = 270.0;
 
@@ -86,13 +87,13 @@ public class Tip1REDP2 extends LinearOpMode {
     public static double EM_PATH4_Y = 34.9163;
     public static double EM_PATH4_ROT = 90.0;
 
-    public static double EM_PATH5_X = 34.0063;
+    public static double EM_PATH5_X = 32.0063;
     public static double EM_PATH5_Y = 121.5004;
-    public static double EM_PATH5_ROT = 270.0;
+    public static double EM_PATH5_ROT = 90.0;
 
     public static double EM_PARK_X = 14.6747;
-    public static double EM_PARK_Y = 121.1721;
-    public static double EM_PARK_ROT = 270.0;
+    public static double EM_PARK_Y = 119.1721;
+    public static double EM_PARK_ROT = 90.0;
 
     public static double SHOOTER_TPS = 1145.0;
     public static double KP = 300;
@@ -207,12 +208,15 @@ public class Tip1REDP2 extends LinearOpMode {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }
 
-        dashTelemetry.addLine("Tip1REDP2 Auto Ready");
+        dashTelemetry.addLine("Tip1BLUEP2 Auto Ready");
         dashTelemetry.update();
 
         waitForStart();
 
-        if (isStopRequested()) return;
+        if (isStopRequested()) {
+            Storage.autoPose = follower.pose();
+            return;
+        }
 
         boolean targetTagSeen = false;
         int targetTagId = -1;
@@ -228,7 +232,7 @@ public class Tip1REDP2 extends LinearOpMode {
                     LLResult result = limelight.getLatestResult();
                     if (result != null && result.isValid()) {
                         int fid = (int) result.getFiducialResults().get(0).getFiducialId();
-                        if (fid >= 30 && fid <= 33) {
+                        if (fid >= 38 && fid <= 41) {
                             targetTagSeen = true;
                             targetTagId = fid;
                             break;
@@ -245,6 +249,7 @@ public class Tip1REDP2 extends LinearOpMode {
                 executeEmergencyAuto(dashTelemetry);
             }
         } finally {
+            Storage.autoPose = follower.pose();
             launchMotor.setPower(0.0);
             launchMotor1.setPower(0.0);
             intakeMotor.setPower(0.0);
@@ -263,6 +268,10 @@ public class Tip1REDP2 extends LinearOpMode {
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
             updateFlywheel(dashTelemetry, SHOOTER_TPS, false);
+            if (isStopRequested()) {
+                Storage.autoPose = follower.pose();
+                return;
+            }
         }
 
         flowerServo1.setPosition(FLOWER_ACTIVE_POS);
@@ -274,12 +283,20 @@ public class Tip1REDP2 extends LinearOpMode {
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
             updateFlywheel(dashTelemetry, SHOOTER_TPS, false);
+            if (isStopRequested()) {
+                Storage.autoPose = follower.pose();
+                return;
+            }
         }
 
         follower.follow(path3);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
             updateFlywheel(dashTelemetry, SHOOTER_TPS, false);
+            if (isStopRequested()) {
+                Storage.autoPose = follower.pose();
+                return;
+            }
         }
 
         flowerServo1.setPosition(FLOWER_PASSIVE_POS);
@@ -289,6 +306,10 @@ public class Tip1REDP2 extends LinearOpMode {
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
             updateFlywheel(dashTelemetry, SHOOTER_TPS, false);
+            if (isStopRequested()) {
+                Storage.autoPose = follower.pose();
+                return;
+            }
         }
 
         executeShot(SHOOTER_TPS, 4.0, dashTelemetry);
@@ -297,7 +318,12 @@ public class Tip1REDP2 extends LinearOpMode {
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
             updateFlywheel(dashTelemetry, 0.0, false);
+            if (isStopRequested()) {
+                Storage.autoPose = follower.pose();
+                return;
+            }
         }
+        Storage.autoPose = follower.pose();
     }
 
     private void executeEmergencyAuto(Telemetry dashTelemetry) {
@@ -305,18 +331,30 @@ public class Tip1REDP2 extends LinearOpMode {
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
             updateFlywheel(dashTelemetry, 0.0, false);
+            if (isStopRequested()) {
+                Storage.autoPose = follower.pose();
+                return;
+            }
         }
 
         follower.follow(emPath2);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
             updateFlywheel(dashTelemetry, 0.0, false);
+            if (isStopRequested()) {
+                Storage.autoPose = follower.pose();
+                return;
+            }
         }
 
         follower.follow(emPath3);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
             updateFlywheel(dashTelemetry, SHOOTER_TPS, false);
+            if (isStopRequested()) {
+                Storage.autoPose = follower.pose();
+                return;
+            }
         }
 
         executeShot(SHOOTER_TPS, 4.0, dashTelemetry);
@@ -325,19 +363,32 @@ public class Tip1REDP2 extends LinearOpMode {
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
             updateFlywheel(dashTelemetry, 0.0, false);
+            if (isStopRequested()) {
+                Storage.autoPose = follower.pose();
+                return;
+            }
         }
 
         follower.follow(emPath5);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
             updateFlywheel(dashTelemetry, 0.0, false);
+            if (isStopRequested()) {
+                Storage.autoPose = follower.pose();
+                return;
+            }
         }
 
         follower.follow(emPark);
         while (opModeIsActive() && follower.isBusy()) {
             follower.update();
             updateFlywheel(dashTelemetry, 0.0, false);
+            if (isStopRequested()) {
+                Storage.autoPose = follower.pose();
+                return;
+            }
         }
+        Storage.autoPose = follower.pose();
     }
 
     private void executeShot(double baseTPS, double durationSec, Telemetry dashTelemetry) {
@@ -401,7 +452,7 @@ public class Tip1REDP2 extends LinearOpMode {
             FtcDashboard.getInstance().sendTelemetryPacket(packet);
         }
 
-        dashTelemetry.addLine("Tip1REDP2 Auto Running");
+        dashTelemetry.addLine("Tip1BLUEP2 Auto Running");
         dashTelemetry.addData("Target TPS", "%.0f", targetTPS);
         dashTelemetry.addData("Actual TPS", "%.0f", measuredTPS);
         dashTelemetry.addData("Applied Power", "%.3f", appliedPower);

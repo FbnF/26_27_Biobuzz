@@ -1,6 +1,7 @@
-package org.firstinspires.ftc.teamcode.Autonomous;
+package org.firstinspires.ftc.teamcode.ArchivedAutonomous;
 
 import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.pedropathing.follower.Follower;
@@ -12,7 +13,6 @@ import com.pedropathing.math.Pose;
 import static com.pedropathing.api.Paths.*;
 import com.pedropathing.paths.Path;
 import com.pedropathing.ivy.Scheduler;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
 
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
@@ -29,47 +29,39 @@ import org.openftc.easyopencv.OpenCvCameraRotation;
 import org.openftc.easyopencv.OpenCvPipeline;
 import org.openftc.easyopencv.OpenCvWebcam;
 import com.qualcomm.hardware.limelightvision.LLResult;
+
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import java.util.ArrayList;
 import java.util.List;
-
-@Autonomous(name = "RedStateMachineAuto")
-public class RedStateMachineAuto extends OpMode {
+@Disabled
+@Autonomous(name = "TestStateMachineAuto")
+public class TestStateMachineAuto extends OpMode {
     private Follower follower;
     private int state = 0;
-
-    private DcMotorEx leftFront;
-    private DcMotorEx leftBack;
-    private DcMotorEx rightFront;
-    private DcMotorEx rightBack;
-
     private int previousState = -1; // Prevents re-scheduling paths 50x a second
-    // State 0 is park, State 1 is avoid, State 2 is chase, State 3 is shooter position 1, State 4 is shooter position 2, State 5 is shooter position 3
+    // State 0: park, State 1: avoid, State 2: chase (telemetry test), State 3: shoot1, State 4: shoot2, State 5: shoot3, State 6: lookAround (3s search scan)
 
     private OpenCvWebcam openCvCam;
     private Limelight3A limeLight;
 
     private TurretService turretService;
-    private DcMotorEx launchMotor;
+    //private DcMotorEx launchMotor;
 
     private boolean isJustPickedUp = false;
-    private boolean isCharging = false;
-
     private ElapsedTime lookAroundTimer = new ElapsedTime();
     private static final double LOOK_AROUND_TIMEOUT_SEC = 3.0; // 3 second scan timer
 
-    private double border = 50;
-    private ElapsedTime autoTimer = new ElapsedTime();
     private final PoseFactory p = PoseFactory.degrees();
     private final Pose startPose = p.of(24, 24, 0);
     private final Pose park = p.of(0, 0, 90);
-    private Pose currentPose = startPose;
+    private final Pose currentPose = startPose;
     private final Pose controlPose = p.of(12, 12, 45);
     private final Pose shootPose = p.of(57.18932038834951, 23.653721682847912, 90);
     private final Pose shootPose2 = p.of(57.01213592233011, 117.73063309061487, 270);
     private final Pose shootPose3 = p.of(10.761326860841436, 129.8657463592233, 295);
 
+    private double cyclesPerSecon = 50;
 
     // OpenCV Mats (declared once to avoid memory leaks)
     Mat hsvMat = new Mat();
@@ -238,11 +230,8 @@ public class RedStateMachineAuto extends OpMode {
         Scheduler.reset();
         follower = Constants.create(hardwareMap);
         follower.setPose(startPose);
-     //   launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
-        leftFront = hardwareMap.get(DcMotorEx.class, "leftFront");
-        leftBack = hardwareMap.get(DcMotorEx.class, "leftBack");
-        rightFront = hardwareMap.get(DcMotorEx.class, "rightFront");
-        rightBack = hardwareMap.get(DcMotorEx.class, "rightBack");
+    //    launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
+
         limeLight = hardwareMap.get(Limelight3A.class, "limelight");
         limeLight.setPollRateHz(100);
         limeLight.start();
@@ -280,17 +269,17 @@ public class RedStateMachineAuto extends OpMode {
             telemetry.addData("LimeLight Ty", "%.2f", result.getTy());
             telemetry.addData("LimeLight Ta", "%.2f", result.getTa());
         }
-        currentPose = follower.pose();
 
         boolean pollenDetected = maxPollenContourArea > 100;
         boolean redDetected = maxRedContourArea > 100;
         boolean blueDetected = maxBlueContourArea > 100;
         boolean anyBallDetected = pollenDetected || redDetected || blueDetected;
 
-        // State Machine Transition Logic (Red Alliance: Target Pollen or Red, Avoid Blue)
+        // State Machine Transition Logic
         if (state == 6) {
-            // In Look-Around (3s Search Scan) state
-            if (pollenDetected || redDetected) {
+            // In Look-Around (3s Search Scan) state - Telemetry Test Mode
+            if (anyBallDetected) {
+                telemetry.addLine("[TEST] Ball Detected during Look-Around Scan -> Returning to Chase");
                 state = 2; // Chase / Charge
                 isJustPickedUp = true;
             } else if (lookAroundTimer.seconds() >= LOOK_AROUND_TIMEOUT_SEC) {
@@ -320,77 +309,41 @@ public class RedStateMachineAuto extends OpMode {
         telemetry.addData("Blue Area", "%.1f (Detected: %b)", maxBlueContourArea, blueDetected);
         telemetry.addData("Look-Around Timer", "%.1f s / %.1f s", lookAroundTimer.seconds(), LOOK_AROUND_TIMEOUT_SEC);
 
-        if (autoTimer.seconds() < 2) {
-            state = 0;
-        }
-
         // Only schedule the path once when entering a new state
         if (state != previousState) {
             switch (state) {
                 case 0:
-                    isCharging = false;
-                    leftFront.setVelocity(0);
-                    leftBack.setVelocity(0);
-                    rightBack.setVelocity(0);
-                    rightFront.setVelocity(0);
                     schedule(follow(follower, park()));
+                    telemetry.addLine("Park");
                     break;
                 case 1:
-                    isCharging = true;
                     schedule(follow(follower, circle()));
-                    leftFront.setVelocity(0);
-                    leftBack.setVelocity(0);
-                    rightBack.setVelocity(0);
-                    rightFront.setVelocity(0);
+                    telemetry.addLine("circle");
                     break;
                 case 2:
-                    isCharging = false;
-                    leftFront.setVelocity(500);
-                    leftBack.setVelocity(500);
-                    rightBack.setVelocity(500);
-                    rightFront.setVelocity(500);
+                    // Add chase command here when ready
+                    telemetry.addLine("Chase (Telemetry Test)");
                     break;
                 case 3:
-                    isCharging = false;
                     schedule(follow(follower, shoot1()));
-                    leftFront.setVelocity(0);
-                    leftBack.setVelocity(0);
-                    rightBack.setVelocity(0);
-                    rightFront.setVelocity(0);
+                    telemetry.addLine("shoot1");
                     break;
                 case 4:
-                    isCharging = false;
                     schedule(follow(follower, shoot2()));
-                    leftFront.setVelocity(0);
-                    leftBack.setVelocity(0);
-                    rightBack.setVelocity(0);
-                    rightFront.setVelocity(0);
+                    telemetry.addLine("shoot2");
                     break;
                 case 5:
-                    isCharging = false;
                     schedule(follow(follower, shoot3()));
-                    leftFront.setVelocity(0);
-                    leftBack.setVelocity(0);
-                    rightBack.setVelocity(0);
-                    rightFront.setVelocity(0);
+                    telemetry.addLine("shoot3");
                     break;
                 case 6:
-                    // Active 360 rotation scan to search for balls
-                    isCharging = true;
                     lookAroundTimer.reset();
-                    leftFront.setVelocity(-400);
-                    leftBack.setVelocity(-400);
-                    rightBack.setVelocity(400);
-                    rightFront.setVelocity(400);
+                    telemetry.addLine("Look-Around (3s Search Scan)");
                     break;
             }
             previousState = state;
         }
 
-        if(!isCharging){
-            follower.update();
-        }
-        telemetry.addData("Current Pose", currentPose);
         telemetry.addData("Current State", state);
         Scheduler.execute();
         telemetry.update();

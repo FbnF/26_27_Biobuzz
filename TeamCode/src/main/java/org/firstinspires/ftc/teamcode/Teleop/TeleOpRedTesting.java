@@ -5,7 +5,7 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
-import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.pedropathing.math.Velocity;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -20,17 +20,15 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.TouchSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.robotcontroller.external.samples.SensorGoBildaPinpoint;
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.Config.NEWShooterConfig;
+import org.firstinspires.ftc.teamcode.Config.Storage;
 import org.firstinspires.ftc.teamcode.Services.LedService;
 import org.firstinspires.ftc.teamcode.Services.LoggingService;
 import org.firstinspires.ftc.teamcode.Services.ShooterService;
 import org.firstinspires.ftc.teamcode.Services.TurretService;
 import org.firstinspires.ftc.teamcode.Services.extPIDF;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.Services.SOTM;
 
 import java.util.List;
 
@@ -60,19 +58,17 @@ public class TeleOpRedTesting extends OpMode {
     private Servo puckLight2;
     private Servo puckLight3;
     private CRServo contServo;
-
+    private CRServo sideServo1;
+    private CRServo sideServo2;
     private TouchSensor touchSensor;
-
-
-    private GoBildaPinpointDriver pinpoint;
 
     //We can try the auto tune thing first.
     //If that doesn't work we can also tune it manually.
     // public static double kF = 11.7;
-    public double shooterTPS = 840;
+
     public  double kP = 300;
     public static double kI = 0;
-    public static double kD = 0;
+    public static double kD = 0.02;
     public double kF = 17.25;
 
     public static long sndTiming = 40;
@@ -81,21 +77,19 @@ public class TeleOpRedTesting extends OpMode {
     public static long endTiming = 4000;
     public static double defTransferPower;
 
-    public static double sndTransferPower;
-    public static double trdTransferPower;
-    public static double fourthTransferPower;
-    public static double defCNTPower;
-    public static double sndCNTPower;
-    public static double trdCNTPower;
-    public static double fourthCNTPower;
 
     public static double MAX_TPS = 2800;
 
-    public static double flowerServo1ActivePos = 0.9;
-    public static double flowerServo2ActivePos = 0;
+    public static double flowerServo1ActivePos = 0.97;
 
-    public static double flowerServo1PassPos = 0;
-    public static double flowerServo2PassPos = 1;
+
+    public static double flowerServo1PassPos = 0.5;
+
+    public static double speedFactor = 0.55;
+    public static double shootingSpeedFactor = 0.5;
+    private double actSpeedFactor = speedFactor;
+    public static double gamepadClearance = 0.15;
+
     private double intakePower;
     private double transferPower;
     private double contServoPower;
@@ -116,9 +110,10 @@ public class TeleOpRedTesting extends OpMode {
     private final LoggingService logger = new LoggingService();
     private final extPIDF pidfext = new extPIDF();
 
-    LedService ledService = LedService.getInstance();
-
     private final TurretService turretService = new TurretService();
+    private final SOTM shootOnTheMove = new SOTM(turretService);
+
+    LedService ledService = LedService.getInstance();
 
     // Power actually applied to the launch motors (last loop).
     private double appliedPower = 0;
@@ -128,15 +123,17 @@ public class TeleOpRedTesting extends OpMode {
     private double loopMs = 0;
     private double ballNum = 0;
 
+    private Velocity zeroVelocity = new Velocity(0,0, 0);
+
     boolean fourPollen;
     boolean atSpeed;
+    Pose pose;
 
     @Override
     public void init() {
 
 
 
-        //pinpoint.resetPosAndIMU();
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         follower = Constants.create(hardwareMap);
 
@@ -148,17 +145,15 @@ public class TeleOpRedTesting extends OpMode {
                 hardwareMap.get(DcMotorEx.class, "leftFront"),
                 true
         );
-        turretService.setTargetAngle(0.0);
-        turretService.updateTurret(follower.pose().y(), false, false);
 
 
-        follower.setPose(new Pose(8.8 ,132.2,Math.toRadians(270)));
-        //pinpoint.setPosition(new Pose2D(DistanceUnit.INCH,132.8 ,9.3, AngleUnit.DEGREES,90));
+
+
+        follower.setPose(Storage.autoPose);
 
         //Port 3 control hub, with the encoder
         //Yellow launch motor
         launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
-        //pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
 
         //Bare launch motor
         launchMotor1 = hardwareMap.get(DcMotorEx.class, "launchMotor1");
@@ -172,7 +167,7 @@ public class TeleOpRedTesting extends OpMode {
         //
         transferMotor = hardwareMap.get(DcMotorEx.class, "transferMotor");
         intakeMotor = hardwareMap.get(DcMotorEx.class, "intakeMotor");
-        intakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        intakeMotor.setDirection(DcMotorSimple.Direction.FORWARD);
         //Servo for the gate
         gateServo = hardwareMap.get(Servo.class, "gateServo");
 
@@ -181,11 +176,13 @@ public class TeleOpRedTesting extends OpMode {
         puckLight2 = hardwareMap.get(Servo.class, "puckLight2");
         puckLight3 = hardwareMap.get(Servo.class, "puckLight3");
         touchSensor = hardwareMap.get(TouchSensor.class, "touchSensor");
-
+        sideServo1 = hardwareMap.get(CRServo.class, "sideServo1");
+        sideServo2 = hardwareMap.get(CRServo.class, "sideServo2");
+        sideServo2.setDirection(CRServo.Direction.REVERSE);
         //Continous servo - boot kicker
         contServo = hardwareMap.get(CRServo.class, "contServo");
         flowerServo1 = hardwareMap.get(Servo.class, "flowerServo1");
-        flowerServo1.setDirection(Servo.Direction.REVERSE);
+        flowerServo1.setDirection(Servo.Direction.FORWARD);
         gateServo.setPosition(0.0);
         pidfext.reset();
 
@@ -199,48 +196,58 @@ public class TeleOpRedTesting extends OpMode {
         // still reads raw getVelocity() once; both come from one bulk read.
         logger.init(this, follower::pose, pidfext::getVelocityTPS);
     }
+    @Override
+    public void init_loop() {
+        // Drive to forward (zero) while waiting for Start
+        clearCache();
+        turretService.setTargetAngle(0.0);
+        turretService.updateTurret(follower.pose().y(), false, false);
+
+    }
+    private void clearCache() {
+        for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {
+            hub.clearBulkCache();
+        }
+    }
 
     @Override
     public void loop() {
+        double measuredTPS = launchMotor.getVelocity();
         long now = System.nanoTime();
         if (lastLoopNanos != 0) loopMs = (now - lastLoopNanos) / 1e6;
         lastLoopNanos = now;
         controls();
         boolean flywheelActive = activeTPS > 0;
-        boolean atSpeed = Math.abs(activeTPS - launchMotor.getVelocity()) <= 10;
-        activeTPS = ShooterService.getInstance().calculateInterprolateValue(
-                distance(follower.pose().x(),follower.pose().y()),
-                NEWShooterConfig.DIST_IN_GROUP,
-                NEWShooterConfig.TPS_AT_DIST_GROUP,
-                2800);;
+        boolean atSpeed = Math.abs(activeTPS - measuredTPS) <= 10;
         ledService.runLEDS(
                 puckLight1, puckLight2,puckLight3,
                 flywheelActive,atSpeed,isShooting,fourPollen
         );
+        if(isShooting){
+            actSpeedFactor = shootingSpeedFactor;
+        } else{
+            actSpeedFactor = speedFactor;
+        }
         follower.manual(
-                -gamepad1.left_stick_y*0.9,
-                -gamepad1.left_stick_x*0.9,
-                -gamepad1.right_stick_x*0.9
-        );
-        Pose pose = follower.pose();
-        double desired = turretService.getRotationAngle(pose.x(), pose.y(), pose.heading());
+                -gamepad1.left_stick_y * actSpeedFactor,
+                -gamepad1.left_stick_x * actSpeedFactor,
+                -gamepad1.right_stick_x * actSpeedFactor
+       );
+        pose = follower.pose();
+        /*
+        double desired = turretService.getRotationAngle(true, pose.x(), pose.y(), pose.heading());
         turretService.setTargetAngle(desired);
-        turretService.updateTurret(follower.pose().y(), false, false);
-
-
-
-
+        turretService.updateTurret(pose.y());*/
+        activeTPS = shootOnTheMove.update(pose.x(), pose.y(), follower.velocity(), pose.heading(), isShooting);
         //It is possible that estimateVelocityTPS is causing loop time issues with bulk cashing.
         //double measuredTPS = pidfext.estimateVelocityTPS(launchMotor);
-        double measuredTPS = launchMotor.getVelocity();
-        logger.record();
-
-
-
         contServo.setPower(contServoPower);
         intakeMotor.setPower(intakePower);
+        sideServo1.setPower(intakePower);
+        sideServo2.setPower(intakePower);
         transferMotor.setPower(transferPower);
         if(isShooting){
+            fourPollen = false;
             intakePower = ShooterService.getInstance().calculateInterprolateValue(
                     distance(follower.pose().x(),follower.pose().y()),
                     NEWShooterConfig.DIST_IN_GROUP,
@@ -275,7 +282,7 @@ public class TeleOpRedTesting extends OpMode {
 
 
 
-        if(logTimer.milliseconds() >= 50){
+        if(logTimer.milliseconds() >= 100){
             TelemetryPacket packet = new TelemetryPacket();
             packet.put("Target Shooter TPS", activeTPS);
             packet.put("Actual Shooter TPS1", measuredTPS);
@@ -283,24 +290,24 @@ public class TeleOpRedTesting extends OpMode {
             packet.put("Loop Time", loopMs);
             FtcDashboard.getInstance().sendTelemetryPacket(packet);
             logTimer.reset();
+            logger.record();
+            telemetry.addData("Distance in Inches: ", distance(follower.pose().x(),follower.pose().y()));
+            telemetry.addData("Pose: ", follower.pose());
+            telemetry.addData("TPS: ", activeTPS);
+            telemetry.addData("TransferPower: ", transferPower);
+            telemetry.addData("ContPower: ", contServoPower);
+            telemetry.addData("Angle Target X:" , turretService.getTargetX(true, pose.x()));
+            telemetry.addData("Robot X", pose.x());
+            telemetry.addData("Robot Y", pose.y());
+            telemetry.addData("Robot Heading Deg", Math.toDegrees(pose.heading()));
+            telemetry.addData("Turret Target Deg", Math.toDegrees(turretService.getTargetAngle()));
+            telemetry.addData("Turret Current Deg", Math.toDegrees(turretService.getCurrentAngle()));
+            telemetry.addData("Turret Power", turretService.getPower());
+            telemetry.addData("Encoder Raw Rad", turretService.getEncoderRad());
+            telemetry.addData("Quad Counts", turretService.getQuadCounts());
+            telemetry.addData("Encoder Fault", turretService.hasEncoderFault());
+            telemetry.update();
         }
-        telemetry.addData("Distance in Inches: ", distance(follower.pose().x(),follower.pose().y()));
-        telemetry.addData("Pose: ", follower.pose());
-        //telemetry.addData("Distance in Inches: ", distance(pinpoint.getPosX(DistanceUnit.INCH),pinpoint.getPosY(DistanceUnit.INCH)));
-        //telemetry.addData("Pose: ", pinpoint.getPosition());
-        telemetry.addData("TPS: ", activeTPS);
-        telemetry.addData("TransferPower: ", transferPower);
-        telemetry.addData("ContPower: ", contServoPower);
-        telemetry.addData("Robot X", pose.x());
-        telemetry.addData("Robot Y", pose.y());
-        telemetry.addData("Robot Heading Deg", Math.toDegrees(pose.heading()));
-        telemetry.addData("Turret Target Deg", Math.toDegrees(turretService.getTargetAngle()));
-        telemetry.addData("Turret Current Deg", Math.toDegrees(turretService.getCurrentAngle()));
-        telemetry.addData("Turret Power", turretService.getPower());
-        telemetry.addData("Encoder Raw Rad", turretService.getEncoderRad());
-        telemetry.addData("Quad Counts", turretService.getQuadCounts());
-        telemetry.addData("Encoder Fault", turretService.hasEncoderFault());
-        telemetry.update();
 
         follower.update();
     }
@@ -309,7 +316,7 @@ public class TeleOpRedTesting extends OpMode {
         intakeControls();
 
         if(gamepad2.xWasPressed()){
-            gateServo.setPosition(0.0);
+            gateServo.setPosition(0.1);
             contServoPower = 0.0;
             transferPower = 1.0;
             isShooting = false;
@@ -321,6 +328,9 @@ public class TeleOpRedTesting extends OpMode {
             ballNum = 0;
         }
 
+        if(gamepad2.dpadUpWasPressed()){
+            pose = new Pose(8.8 ,132.2,Math.toRadians(270));
+        }
 
         if(gamepad2.aWasPressed()){
             flowerServo1.setPosition(flowerServo1ActivePos);
@@ -340,22 +350,14 @@ public class TeleOpRedTesting extends OpMode {
         }else {
             intakePower = 0;
         }
-        if (gamepad2.rightTriggerWasPressed() && isShooting) {
-            intakePower = 1;
-        }
-        /*if (touchSensor.getValue()<0.2){
+        if (touchSensor.getValue()<0.2){
             ballTimer.reset();
             ballNum++;
         }
-        if (touchSensor.getValue() < 0.9 && ballTimer.milliseconds()>250&& ballNum ==4){
+        if (touchSensor.getValue() < 0.5 && ballTimer.milliseconds()>250&& ballNum ==4){
             intakePower=0.0;
             fourPollen=true;
-        } else{
-            intakePower=1.0;
-            fourPollen=false;
         }
-
-         */
 
 
 

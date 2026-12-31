@@ -5,6 +5,7 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
+import com.pedropathing.math.Velocity;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -20,6 +21,7 @@ import com.qualcomm.robotcore.hardware.TouchSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.Config.NEWShooterConfig;
+import org.firstinspires.ftc.teamcode.Config.Storage;
 import org.firstinspires.ftc.teamcode.Services.LedService;
 import org.firstinspires.ftc.teamcode.Services.LoggingService;
 import org.firstinspires.ftc.teamcode.Services.ShooterService;
@@ -83,6 +85,11 @@ public class TeleOpBlueTesting extends OpMode {
 
     public static double flowerServo1PassPos = 0.5;
 
+    public static double speedFactor = 0.55;
+    public static double shootingSpeedFactor = 0.5;
+    private double actSpeedFactor = speedFactor;
+    public static double gamepadClearance = 0.15;
+
     private double intakePower;
     private double transferPower;
     private double contServoPower;
@@ -114,8 +121,11 @@ public class TeleOpBlueTesting extends OpMode {
     private double loopMs = 0;
     private double ballNum = 0;
 
+    private Velocity zeroVelocity = new Velocity(0,0, 0);
+
     boolean fourPollen;
     boolean atSpeed;
+    Pose pose;
 
     @Override
     public void init() {
@@ -138,7 +148,7 @@ public class TeleOpBlueTesting extends OpMode {
 
 
 
-        follower.setPose(new Pose(132.8 ,9.3,Math.toRadians(90)));
+        follower.setPose(Storage.autoPose);
 
         //Port 3 control hub, with the encoder
         //Yellow launch motor
@@ -212,33 +222,31 @@ public class TeleOpBlueTesting extends OpMode {
                 puckLight1, puckLight2,puckLight3,
                 flywheelActive,atSpeed,isShooting,fourPollen
         );
+        if(isShooting){
+            actSpeedFactor = shootingSpeedFactor;
+        } else{
+            actSpeedFactor = speedFactor;
+        }
         follower.manual(
-                -gamepad1.left_stick_y*0.5,
-                -gamepad1.left_stick_x*0.5,
-                -gamepad1.right_stick_x*0.5
+                -gamepad1.left_stick_y * actSpeedFactor,
+                -gamepad1.left_stick_x * actSpeedFactor,
+                -gamepad1.right_stick_x * actSpeedFactor
        );
-        Pose pose = follower.pose();
+        pose = follower.pose();
         /*
         double desired = turretService.getRotationAngle(false, pose.x(), pose.y(), pose.heading());
         turretService.setTargetAngle(desired);
         turretService.updateTurret(pose.y());*/
-
         activeTPS = shootOnTheMove.update(pose.x(), pose.y(), follower.velocity(), pose.heading(), isShooting);
-
-
-
-
         //It is possible that estimateVelocityTPS is causing loop time issues with bulk cashing.
         //double measuredTPS = pidfext.estimateVelocityTPS(launchMotor);
-
-
-
         contServo.setPower(contServoPower);
         intakeMotor.setPower(intakePower);
         sideServo1.setPower(intakePower);
         sideServo2.setPower(intakePower);
         transferMotor.setPower(transferPower);
         if(isShooting){
+            fourPollen = false;
             intakePower = ShooterService.getInstance().calculateInterprolateValue(
                     distance(follower.pose().x(),follower.pose().y()),
                     NEWShooterConfig.DIST_IN_GROUP,
@@ -319,6 +327,9 @@ public class TeleOpBlueTesting extends OpMode {
             ballNum = 0;
         }
 
+        if(gamepad2.dpadUpWasPressed()){
+            pose = new Pose(132.8 ,9.3,Math.toRadians(90));
+        }
 
         if(gamepad2.aWasPressed()){
             flowerServo1.setPosition(flowerServo1ActivePos);
@@ -338,22 +349,14 @@ public class TeleOpBlueTesting extends OpMode {
         }else {
             intakePower = 0;
         }
-        if (gamepad2.rightTriggerWasPressed() && isShooting) {
-            intakePower = 1;
-        }
-        /*if (touchSensor.getValue()<0.2){
+        if (touchSensor.getValue()<0.2){
             ballTimer.reset();
             ballNum++;
         }
-        if (touchSensor.getValue() < 0.9 && ballTimer.milliseconds()>250&& ballNum ==4){
+        if (touchSensor.getValue() < 0.5 && ballTimer.milliseconds()>250&& ballNum ==4){
             intakePower=0.0;
             fourPollen=true;
-        } else{
-            intakePower=1.0;
-            fourPollen=false;
         }
-
-         */
 
 
 
