@@ -1,26 +1,70 @@
 package org.firstinspires.ftc.teamcode.Config;
+
 import com.acmerobotics.dashboard.config.Config;
 
-import org.openftc.easyopencv.OpenCvCamera;
+import java.util.ArrayList;
 
 @Config
 public final class TurretConfig {
-    //Angle in radians outside of what we can turn to.
-    public static double max = 5.14;
-    public static double min = 0;
+    // Starting values, tune on the robot
+    public static double Kp = 0.005;           // power per degree of error
+    public static double Kd = 0.0003;          // power per deg/s of turret speed
+    public static double Ks = 0.06;            // power needed to just start moving
+    public static double VELOCITY_FILTER = 0.3; // 0..1, lower = smoother
+
+    public static double ANGLE_TOLERANCE_DEG = 1.5;
+    public static double MAX_POWER = 1.0;      // raise once it behaves
+
+    public static boolean INVERT_TURRET_DIRECTION = true;
+    public static boolean INVERT_SERVO2_DIRECTION = false;
+    public static boolean INVERT_ENCODER_DIRECTION = true;
+
+    public static double MAX_ANALOG_VOLTS = 3.3;
+    // Raw encoder angle (radians) when the turret points straight forward
+    public static double ZERO_OFFSET_RAD = 4.5;
+
+    public static double QUAD_COUNTS_PER_REV = 4000.0; // per encoder turn
+    public static boolean INVERT_QUADRATURE = false;
+
+    // Turret turns per encoder turn.
+    // 23.0 / 87.0 if the encoder turns with the 23T gear, 1.0 if it turns with the 87T turret gear.
+    public static double gearRatio = 23.0 / 87.0;
+
+    // Turret travel limits in radians (0 = forward)
+    public static double min = Math.toRadians(-180.0);
+    public static double max = Math.toRadians(110.0);
+    public static double REAR_HYSTERESIS_DEG = 10.0;
+
+
+
+
+    /*
+    public static int[] BLUE_HIVE_T1 = new int[]{
+            38,39,40,41
+    };
+    public static int[] BLUE_HIVE_T2 = new int[]{
+            42,43,44,45
+    };
+    public static int[] RED_HIVE_T1= new int[]{
+            34,35,36,37
+    };
+
+    public static int[] RED_HIVE_T2= new int[]{
+            30,31,32,33
+    };*/
+
+    public static double SWITCHING_Y = 70.11;
+
+
+    public static double RED_HIVE_X = 62.5;
+    public static double RED_HIVE_Y = 53.06;
+    public static double RED_HIVE_X_2 = 56.54;
+    public static double RED_HIVE_Y_2 = 88.02;
+    public static double BLUE_HIVE_X = 80.0;
+    public static double BLUE_HIVE_Y = 53.93;
+    public static double BLUE_HIVE_X_2 = 84.18;
+
+    public static double BLUE_HIVE_Y_2 = 88.02;
+
     public static final double radius = 2.23607;
-
-    //Bang-bang turret controller tuning.
-    //TICKS_PER_RADIAN must be measured on the robot from the turret encoder + gearing.
-    public static double TICKS_PER_RADIAN = 500.0;
-    public static double TICKS_PER_STEP = 67;
-    public static double BANG_BANG_POWER = 1;
-    public static double BANG_BANG_DEADBAND = 20.0;
-    public static double BANG_BANG_HYSTERESIS = 30.0;
-    public static double gearRatio = 14 / 55;
-    public static double extP;
-
-    public static double extI;
-    public static double extD;
-    public static double extF;
 }

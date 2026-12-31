@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.Teleop;
+package org.firstinspires.ftc.teamcode.Teleop.oldTeleOP;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -15,8 +15,6 @@ import org.firstinspires.ftc.teamcode.Services.FlywheelController;
 import org.firstinspires.ftc.teamcode.Services.LoggingService;
 import org.firstinspires.ftc.teamcode.Services.StateSpaceVelocityController;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
-
-import static org.firstinspires.ftc.teamcode.Config.FlywheelConfig.*;
 
 
 @Config
