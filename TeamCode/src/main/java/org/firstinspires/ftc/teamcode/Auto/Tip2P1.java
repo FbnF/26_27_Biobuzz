@@ -47,8 +47,8 @@ public class Tip2P1 extends OpMode {
     public static double POINT3_CONTROL1_X = 102.458;
     public static double POINT3_CONTROL1_Y = 12.6362;
 
-    public static double POINT3_X = 82;
-    public static double POINT3_Y = 15.6;
+    public static double POINT3_X = 85;
+    public static double POINT3_Y = 14.5;
     public static double POINT3_ROT = 0;
 
     public static double POINT4_CONTROL1_X = 94.5481;
@@ -73,6 +73,13 @@ public class Tip2P1 extends OpMode {
     public static double COLLECT_DRIVE_TIMEOUT_MS_2 = 800;
     public static double COLLECT_WAIT_MS_2 = 800;
 
+    public static double FIRST_DELAY = 3000;
+    public static double FIRST_SHOOT_TIME = 2.5;
+    public static double SECOND_DELAY = 2000;
+    public static double SECOND_SHOOT_TIME = 1.5;
+    public static double THIRD_DELAY = 2000;
+    public static double THIRD_SHOOT_TIME = 1.5;
+
     private Path path1, path2, path3, path4, path5;
 
     @Override
@@ -82,6 +89,8 @@ public class Tip2P1 extends OpMode {
         setPaths();
         auto = new AutoCommands(hardwareMap, follower,
                 new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry()));
+
+
     }
 
     @Override
@@ -113,7 +122,8 @@ public class Tip2P1 extends OpMode {
 
     private Command autoRoutine() {
         return sequential(
-                auto.shootAfter(500, 2.0), // shoot preloaded
+                //auto.feed(0.75, 0.6, 0.0),
+                auto.shootAfter(FIRST_DELAY, FIRST_SHOOT_TIME), // shoot preloaded
 
                 parallel(
                         follow(follower, path1), // head to first collection
@@ -126,7 +136,7 @@ public class Tip2P1 extends OpMode {
                         follow(follower, path3), // head to shoot collected
                         auto.feed(1.0, 1.0, 0.5)
                 ),
-                auto.shootWhenReady(500, 1.0),
+                auto.shootWhenReady(SECOND_DELAY, SECOND_SHOOT_TIME),
 
                 parallel(
                         follow(follower, path4).raceWith(waitMs(COLLECT_DRIVE_TIMEOUT_MS_2)), // second collection
@@ -135,7 +145,7 @@ public class Tip2P1 extends OpMode {
                 auto.flickFlower(),
                 waitMs(COLLECT_WAIT_MS_2),
                 auto.feed(1.0, 1.0, 0.5),
-                auto.shootAfter(500, 1.5), // shoot collected
+                auto.shootAfter(THIRD_DELAY, THIRD_SHOOT_TIME), // shoot collected
 
                 parallel(
                         follow(follower, path5), // park

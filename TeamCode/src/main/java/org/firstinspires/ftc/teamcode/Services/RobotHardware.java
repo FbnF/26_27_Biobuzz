@@ -155,7 +155,7 @@ public class RobotHardware {
         sideServo2.setDirection(CRServo.Direction.REVERSE);
         flowerServo1.setDirection(Servo.Direction.FORWARD);
         gateServo.setDirection(Servo.Direction.FORWARD);
-        gateServo.setPosition(0.0);
+        gateServo.setPosition(0.1);
         pidfext.reset();
         List<LynxModule> allHubs = hardwareMap.getAll(LynxModule.class);
 

@@ -32,7 +32,7 @@ public class AutoCommands {
     public static double KD = 0.2;
     public static double KF = 17.4;
 
-    public static double FLYWHEEL_TRIM = -45;
+    public static double FLYWHEEL_TRIM = -35;
     public static double TPS_TOL = 100;
 
     public static double GATE_CLOSED_POS = 0.1;
@@ -78,6 +78,7 @@ public class AutoCommands {
         sideServo1 = robot.getSideServo1();
         sideServo2 = robot.getSideServo2();
         turretService = robot.getTurretService();
+       // gateServo.setPosition(GATE_CLOSED_POS);
     }
 
     // ---------------- Call from the OpMode ----------------
