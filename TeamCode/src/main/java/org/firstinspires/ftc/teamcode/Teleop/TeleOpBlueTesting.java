@@ -129,12 +129,8 @@ public class TeleOpBlueTesting extends OpMode {
 
     @Override
     public void init() {
-
-
-
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         follower = Constants.create(hardwareMap);
-
         turretService.initTurret(
                 hardwareMap.get(CRServo.class, "turretServo1"),
                 hardwareMap.get(CRServo.class, "turretServo2"),
@@ -143,11 +139,6 @@ public class TeleOpBlueTesting extends OpMode {
                 hardwareMap.get(DcMotorEx.class, "leftFront"),
                 false
         );
-
-
-
-
-
         follower.setPose(Storage.autoPose);
 
         //Port 3 control hub, with the encoder
