@@ -102,7 +102,7 @@ public class ShooterService {
                     NEWShooterConfig.DIST_IN_GROUP,
                     NEWShooterConfig.CNTServo,
                     1.0);
-            if (shootTimer.milliseconds() >= endTime*100) {
+            if (shootTimer.milliseconds() >= 4000) {
                 transferPower = 0.8;
                 contServoPower = 0.0;
                 gateServo.setPosition(NEWShooterConfig.CloseGate);
@@ -128,34 +128,7 @@ public class ShooterService {
             launchMotor.setPower(appliedPower);
             launchMotor1.setPower(appliedPower);
         }
-
-
-
-
-
-
-
-
-
-
-
-
-
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     public void reset() { lastTargetTPS = 0.0; }
 
     public double getPhysicsTPS() { return physicsTPS; }

@@ -377,8 +377,8 @@ public class TurretService {
     public double getRotationAngle(double robotX, double robotY, double robotHeading) {
         double dx;
         double dy = targetY - robotY;
-        double blueOffset =ShooterService.getInstance().calculateInterprolateValue(robotX, TurretConfig.BLUE_ROBOT_X,TurretConfig.BLUE_HIVE_X_OFFSET, 5);
-        double redOffset =ShooterService.getInstance().calculateInterprolateValue(robotX, TurretConfig.RED_ROBOT_X,TurretConfig.RED_HIVE_X_OFFSET, 5);
+        double blueOffset = ShooterService.getInstance().calculateInterprolateValue(robotX, TurretConfig.BLUE_ROBOT_X,TurretConfig.BLUE_HIVE_X_OFFSET, 5);
+        double redOffset = ShooterService.getInstance().calculateInterprolateValue(robotX, TurretConfig.RED_ROBOT_X,TurretConfig.RED_HIVE_X_OFFSET, 5);
         if (isRedSide) dx = (targetX-redOffset) - robotX;
         else dx = (targetX-blueOffset) - robotX;
 

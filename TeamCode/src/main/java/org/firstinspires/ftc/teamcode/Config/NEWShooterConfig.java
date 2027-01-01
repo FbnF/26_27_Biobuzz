@@ -21,8 +21,8 @@ public final class NEWShooterConfig {
     public static double kD = 20;
     public static double kF = 17.25;
 
-    public static double openGate = 0.35;
-    public static double CloseGate = 0.0;
+    public static double openGate = 0.5;
+    public static double CloseGate = 0.1;
 
     public static double blueTargetX = 84.17;
     public static double blueTargetY = 70.52;
