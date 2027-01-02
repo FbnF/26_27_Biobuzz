@@ -88,7 +88,7 @@ public class TeleOpBlueTestingOneDriver extends OpMode {
     public static double flowerServo1PassPos = 0.5;
 
     public static double speedFactor = 0.55;
-    public static double shootingSpeedFactor = 0.5;
+    public static double shootingSpeedFactor = 0.4;
     private double actSpeedFactor = speedFactor;
     public static double gamepadClearance = 0.15;
 
